@@ -1058,6 +1058,7 @@ export const MODEL_REGISTRY = {
   UGW3: {
     kind: "gateway", frontStyle: "gateway-single-row", rows: [[2]],
     portCount: 3, displayModel: "UniFi Security Gateway", theme: "white",
+    interfacePorts: { eth0: 1, eth1: 2, eth2: 3 },
     specialSlots: [
       { key: "wan",  label: "WAN",   port: 1 },
       { key: "wan2", label: "WAN2/LAN2", port: 3 },
@@ -1066,6 +1067,7 @@ export const MODEL_REGISTRY = {
   UGW4: {
     kind: "gateway", frontStyle: "gateway-rack", rows: [[3, 4]],
     portCount: 6, displayModel: "USG Pro 4", theme: "silver",
+    interfacePorts: { eth0: 3, eth1: 4, eth2: 1, eth3: 2 },
     specialSlots: [
       { key: "wan",   label: "WAN 1", port: 1 },
       { key: "wan2",  label: "WAN 2", port: 2 },

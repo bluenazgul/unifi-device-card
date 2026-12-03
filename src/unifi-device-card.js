@@ -1037,7 +1037,7 @@ class UnifiDeviceCard extends HTMLElement {
 
     const specialsRaw = mergeSpecialsWithLayout(
       ctx?.layout,
-      ctx?.type === "gateway" ? discoverSpecialPorts(ctx?.entities || []) : [],
+      ctx?.type === "gateway" ? discoverSpecialPorts(ctx.entities, ctx.layout?.interfacePorts) : [],
       discovered
     );
 

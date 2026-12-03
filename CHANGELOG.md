@@ -5,6 +5,7 @@
 ### 🐛 Bug Fixes
 
 - Restore port status, link speeds, PoE controls, and outlet monitoring and controls with the UniFi Network child devices introduced in Home Assistant 2026.12. Keep supporting entities attached directly to the hardware in Home Assistant 2026.11 and earlier (#330).
+- Match interface-named ports on USG and USG Pro 4, and keep Dream Wall WAN and SFP+ readings on their physical front-panel slots (#330).
 
 ### ✨ Hints
 

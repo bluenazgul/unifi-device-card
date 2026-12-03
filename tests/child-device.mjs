@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { classifyDeviceType } from "../src/classify.js";
-import { getDeviceContext, getRelevantEntityWarningsForDevice, getUnifiDevices } from "../src/helpers.js";
+import {
+  getDeviceContext,
+  getRelevantEntityWarningsForDevice,
+  getUnifiDevices,
+  mergePortsWithLayout,
+  mergeSpecialsWithLayout,
+} from "../src/helpers.js";
 import {
   buildNormalizedDeviceIdentity,
   findDeviceByMac,
 } from "../src/identity.js";
+import { MODEL_REGISTRY } from "../src/model-registry.js";
 import { getUpsEntityDiagnostics } from "../src/ups.js";
 
 const parentId = "unifi-switch-parent";
@@ -199,6 +206,85 @@ test("#330: parent, child, and mixed registry entries retain their hardware asso
     assert.deepEqual(getUpsEntityDiagnostics(pduContext, registry, false), [
       { key: "ups_outlet_power", label: "NAS", status: "unavailable" },
     ]);
+  }
+});
+
+function portRegistry(device, portKeys, onChildDevices) {
+  const mac = device.connections[0][1];
+  const children = portKeys.map((key) => ({
+    id: `child-${key}`,
+    parent_device_id: device.id,
+    config_entry_id: device.config_entry_id,
+    identifiers: [["unifi", `port-${mac}_${key}`]],
+    name: `Port ${key}`,
+  }));
+  const entities = portKeys.map((key, index) => ({
+    device_id: onChildDevices ? children[index].id : device.id,
+    config_entry_id: device.config_entry_id,
+    platform: "unifi",
+    entity_id: `sensor.link_${index}`,
+    unique_id: `port_link_speed-${mac}_${key}`,
+    translation_key: "port_link_speed",
+  }));
+  return {
+    states: {},
+    async callWS({ type }) {
+      if (type === "config/device_registry/list") return onChildDevices ? [device, ...children] : [device];
+      if (type === "config/entity_registry/list") return entities;
+      if (type === "config/config_entries") return [{ entry_id: device.config_entry_id, domain: "unifi" }];
+      throw new Error(`Unexpected WS call: ${type}`);
+    },
+  };
+}
+
+for (const kind of ["gateway", "switch", "access_point"]) {
+  test(`#330: ${kind} models retain indexed ports in both HA registry layouts`, async () => {
+    const models = Object.entries(MODEL_REGISTRY).filter(([, model]) => model.kind === kind);
+    for (const [model_id, model] of models) {
+      const device = { ...registeredDevice, model_id };
+      const ports = new Set([...model.rows.flat(), ...model.specialSlots.map((slot) => slot.apiPort ?? slot.port)]);
+      ports.delete(null);
+      ports.delete(undefined);
+      const portKeys = ports.size ? [...ports] : model.supportsApPortPanel ? [1, 2] : [1];
+      const expectedEntities = portKeys.map((_, index) => `sensor.link_${index}`).sort();
+      for (const onChildDevices of [false, true]) {
+        const registry = portRegistry(device, portKeys, onChildDevices);
+        const context = await getDeviceContext(registry, device.id);
+        assert.equal(context?.type, kind, model_id);
+        assert.deepEqual(context.numberedPorts.map((port) => port.speed_entity).sort(), expectedEntities,
+          `${model_id} should retain all discovered link sensors`);
+        const slots = mergeSpecialsWithLayout(context.layout, context.specialPorts, context.numberedPorts);
+        for (const slot of model.specialSlots) {
+          const index = portKeys.indexOf(slot.apiPort ?? slot.port);
+          if (index < 0) continue;
+          assert.equal(slots.find(({ key }) => key === slot.key)?.speed_entity, `sensor.link_${index}`,
+            `${model_id} should bind ${slot.key} to the correct link sensor`);
+        }
+        if (model_id === "UDW") {
+          const numbered = mergePortsWithLayout(context.layout, context.numberedPorts);
+          assert.deepEqual(numbered.map((port) => port.port), model.rows.flat());
+          assert.equal(numbered.length + slots.length, model.portCount);
+          const configured = await getDeviceContext(registry, device.id, { ports_per_row: 4 });
+          assert.deepEqual(configured.layout.rows, [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]);
+        }
+      }
+    }
+  });
+}
+
+test("#330: Security Gateways bind interface names to their physical ports", async () => {
+  for (const [model_id, portKeys, lanIndex, wanIndex] of [
+    ["UGW3", ["eth0", "eth1", "eth2"], 1, 0],
+    ["UGW4", ["eth0", "eth1", "eth2", "eth3"], 0, 2],
+  ]) {
+    const device = { ...registeredDevice, model_id };
+    for (const onChildDevices of [false, true]) {
+      const context = await getDeviceContext(portRegistry(device, portKeys, onChildDevices), device.id);
+      const numbered = mergePortsWithLayout(context.layout, context.numberedPorts);
+      const specials = mergeSpecialsWithLayout(context.layout, context.specialPorts, context.numberedPorts);
+      assert.equal(numbered[0].speed_entity, `sensor.link_${lanIndex}`, model_id);
+      assert.equal(specials.find(({ key }) => key === "wan").speed_entity, `sensor.link_${wanIndex}`, model_id);
+    }
   }
 });
 

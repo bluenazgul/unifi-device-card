@@ -1492,9 +1492,11 @@ export const getDeviceWarningInfo = getRelevantEntityWarningsForDevice;
 // Port discovery
 // ─────────────────────────────────────────────────
 
-function extractPortNumber(entity) {
+function extractPortNumber(entity, interfacePorts) {
   const parsedUid = parseUnifiPortUniqueId(entity?.unique_id);
   if (parsedUid?.port) return parsedUid.port;
+  const interfacePort = interfacePorts?.[parsedUid?.interfaceName];
+  if (Number.isInteger(interfacePort)) return interfacePort;
 
   const uid = normalize(entity.unique_id);
   const uidMatch = findIndexedPortIdMatch(uid) || uid.match(/-(\d+)-[a-z]/i);
@@ -1505,7 +1507,7 @@ function extractPortNumber(entity) {
   const eidMatch = findIndexedPortIdMatch(eid);
   if (eidMatch) return parseInt(eidMatch[1], 10);
 
-  const originalNameMatch = (entity.original_name || "").match(/\bport\s+(\d+)\b/i);
+  const originalNameMatch = (entity.child_device_name || entity.original_name || "").match(/\bport\s+(\d+)\b/i);
   if (originalNameMatch) return parseInt(originalNameMatch[1], 10);
 
   const nameMatch = (entity.name || "").match(/\bport\s+(\d+)\b/i);
@@ -1838,12 +1840,12 @@ function extractPortLabel(entity) {
   return stripped;
 }
 
-export function discoverPorts(entities) {
+export function discoverPorts(entities, interfacePorts) {
   const ports = new Map();
 
   for (const entity of entities || []) {
     if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
-    const port = extractPortNumber(entity);
+    const port = extractPortNumber(entity, interfacePorts);
     if (!port) continue;
 
     const row = ensurePort(ports, port);
@@ -1861,12 +1863,12 @@ export function discoverPorts(entities) {
   return Array.from(ports.values()).sort((a, b) => a.port - b.port);
 }
 
-export function discoverSpecialPorts(entities) {
+export function discoverSpecialPorts(entities, interfacePorts) {
   const specials = new Map();
 
   for (const entity of entities || []) {
     if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
-    if (extractPortNumber(entity)) continue;
+    if (extractPortNumber(entity, interfacePorts)) continue;
 
     const special = detectSpecialPortKey(entity);
     if (!special) continue;
@@ -2335,7 +2337,7 @@ const PORT_TRANSLATION_KEYS = new Set([
 function filterPortsByLayout(discoveredPorts, layout) {
   const layoutRows = (layout?.rows || []).flat();
   const specialPorts = (layout?.specialSlots || [])
-    .map((slot) => slot?.port)
+    .map((slot) => slot?.apiPort ?? slot?.port)
     .filter((port) => Number.isInteger(port));
 
   const allowed = new Set([...layoutRows, ...specialPorts]);
@@ -2466,7 +2468,8 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     }
   }
 
-  const discoveredPortsRaw = discoverPorts(entities);
+  const interfacePorts = MODEL_REGISTRY[resolveModelKey(device)]?.interfacePorts;
+  const discoveredPortsRaw = discoverPorts(entities, interfacePorts);
   let layout = getDeviceLayout(device, discoveredPortsRaw);
   const configuredPortsPerRow = Number.parseInt(cardConfig?.ports_per_row, 10);
   const hasConfiguredPortsPerRow = Number.isFinite(configuredPortsPerRow) && configuredPortsPerRow > 0;
@@ -2481,32 +2484,34 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     layout = applyPortsPerRowOverride(layout, 8);
   }
 
-  if (layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) {
-    const discoveredPortNumbers = discoveredPortsRaw
-      .map((port) => port?.port)
-      .filter((port) => Number.isInteger(port) && port > 0)
-      .sort((a, b) => a - b);
+  // Explicit API-to-physical mappings need the layout's declared rows.
+  const hasMappedPorts = layout?.specialSlots?.some((slot) => slot.apiPort != null);
+  if ((layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) &&
+      (!hasMappedPorts || hasConfiguredPortsPerRow)) {
+    const portNumbers = hasMappedPorts
+      ? layout.rows.flat()
+      : discoveredPortsRaw.map((port) => port.port);
 
     const minimumPorts = layout?.supportsApPortPanel ? 2 : 1;
-    if (discoveredPortNumbers.length >= minimumPorts) {
+    if (portNumbers.length >= minimumPorts) {
       const portsPerRow = hasConfiguredPortsPerRow
         ? configuredPortsPerRow
-        : discoveredPortNumbers.length;
+        : portNumbers.length;
       const rows = [];
-      for (let i = 0; i < discoveredPortNumbers.length; i += portsPerRow) {
-        rows.push(discoveredPortNumbers.slice(i, i + portsPerRow));
+      for (let i = 0; i < portNumbers.length; i += portsPerRow) {
+        rows.push(portNumbers.slice(i, i + portsPerRow));
       }
 
       layout = {
         ...layout,
         rows,
-        portCount: Math.max(...discoveredPortNumbers),
+        portCount: hasMappedPorts ? layout.portCount : Math.max(...portNumbers),
       };
     }
   }
 
   const numberedPorts = filterPortsByLayout(discoveredPortsRaw, layout);
-  const specialPorts = discoverSpecialPorts(entities);
+  const specialPorts = discoverSpecialPorts(entities, interfacePorts);
   const directEntities = entitiesByDevice.get(deviceId) || [];
   const telemetryEntities = (allEntitiesByDevice.get(deviceId) || []).filter((entity) => !entity.disabled_by);
   const telemetry = getDeviceTelemetry(telemetryEntities, hass);
