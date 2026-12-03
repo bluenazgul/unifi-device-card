@@ -39,18 +39,27 @@ const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
 
-async function fixture(model = "UDMPRO", config = {}) {
+async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
   const device = {
     id: "device", name: "Office", model_id: model, model,
     config_entry_id: "unifi", connections: [["mac", mac]],
     ...(typeof model === "object" ? model : {}),
   };
+  const devices = [device];
+  if (childPorts) {
+    for (const port of [1, 2]) {
+      devices.push({
+        id: `child-${port}`, parent_device_id: device.id, config_entry_id: device.config_entry_id,
+        identifiers: [["unifi", `port-${mac}_${port}`]], name: `Port ${port}`,
+      });
+    }
+  }
   const entities = [
     ...[1, 2].flatMap((port) => [
       { entity_id: `sensor.port_${port}_link_speed`, unique_id: `port_link_speed-${mac}_${port}`, translation_key: "port_link_speed" },
-      { entity_id: `sensor.port_${port}_rx`, unique_id: `port_bandwidth_rx-${mac}_${port}`, translation_key: "port_bandwidth_rx" },
+      { entity_id: `sensor.port_${port}_rx`, unique_id: `port_rx-${mac}_${port}`, translation_key: "port_bandwidth_rx" },
       { entity_id: `sensor.port_${port}_poe_power`, unique_id: `poe_power-${mac}_${port}`, translation_key: "poe_power" },
-      { entity_id: `switch.port_${port}`, unique_id: `port_control-${mac}_${port}`, translation_key: "port_control" },
+      { entity_id: `switch.port_${port}`, unique_id: `port-${mac}_${port}`, translation_key: "port_control" },
     ]),
     { entity_id: "switch.port_1_poe", unique_id: `poe-${mac}_1` },
     { entity_id: "sensor.cpu", unique_id: `cpu_utilization-${mac}`, translation_key: "cpu_utilization" },
@@ -61,7 +70,10 @@ async function fixture(model = "UDMPRO", config = {}) {
     { entity_id: "sensor.diagnostic", unique_id: `diagnostic-${mac}`, translation_key: "diagnostic" },
     { entity_id: "light.led", unique_id: `led-${mac}`, translation_key: "led" },
     { entity_id: "button.reboot", unique_id: `restart-${mac}`, translation_key: "restart" },
-  ].map((entity) => ({ ...entity, device_id: device.id }));
+  ].map((entity) => {
+    const port = childPorts && entity.unique_id.match(/_(\d+)$/)?.[1];
+    return { ...entity, platform: "unifi", device_id: port ? `child-${port}` : device.id };
+  });
   const states = {
     "sensor.cpu": state(10, { unit_of_measurement: "%" }),
     "sensor.cpu_fallback": state(20, { unit_of_measurement: "%" }),
@@ -82,10 +94,10 @@ async function fixture(model = "UDMPRO", config = {}) {
   };
   const calls = [];
   const hass = {
-    language: "en", states,
+    language: "en", states, devices, entities,
     callService: async (...args) => calls.push(args),
     callWS: async ({ type }) => {
-      if (type === "config/device_registry/list") return [device];
+      if (type === "config/device_registry/list") return devices;
       if (type === "config/entity_registry/list") return entities;
       if (type === "config/config_entries") return [{ entry_id: "unifi", domain: "unifi" }];
       throw new Error(`Unexpected registry request: ${type}`);
@@ -117,6 +129,24 @@ function portLinkStatus(card) {
   return Array.from(card.shadowRoot.querySelectorAll(".detail-item"))
     .find((item) => item.querySelector(".detail-label")?.textContent === "Link Status")
     ?.querySelector(".detail-value");
+}
+
+for (const [model, portCount] of [["UDMPRO", 11], ["US8P60", 8]]) {
+  test(`#330: ${model} renders and updates links from HA 2026.12 port devices`, async () => {
+    const { card, device } = await fixture(model, {}, true);
+    const speed = "sensor.port_1_link_speed";
+    const portCountChip = () => card.shadowRoot.querySelector(".chip > .dot")?.parentElement.textContent.trim();
+    assert.equal(portCountChip(), `2/${portCount}`);
+    card._selectKey("port-1");
+    assert.equal(portLinkStatus(card)?.textContent.trim(), "Connected");
+    update(card, { [speed]: state(0, { unit_of_measurement: "Mbit/s" }) });
+    assert.equal(portCountChip(), `1/${portCount}`);
+    assert.ok(portLinkStatus(card)?.classList.contains("offline"));
+
+    update(card, { [speed]: state(1000, { friendly_name: "UniFi Office Port 1 link speed" }) });
+    const suggestion = window.customCards.find((entry) => entry.type === "unifi-device-card");
+    assert.equal(suggestion.getEntitySuggestion(card._hass, speed)?.config.device_id, device.id);
+  });
 }
 
 for (const identifier of ["UDMA69", "UDMA69B"]) {

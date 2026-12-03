@@ -13,6 +13,7 @@ import {
   isApPortPanelAvailable,
   isDynamicOutletDetailsEnabled,
   isOutletDeviceType,
+  isUnifiPortOrOutletDevice,
   resolveDisplayPort,
   getPoeStatus,
   getPortSpeedText,
@@ -4889,6 +4890,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   if (!devices) return deviceId;
 
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }
 

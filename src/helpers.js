@@ -213,8 +213,11 @@ function isVirtualControllerDevice(device) {
 }
 
 function hasInfrastructureEntitySignals(entities = []) {
-  const hasPortEntities = entities.some((e) => hasIndexedPortId(e?.entity_id));
-  if (hasPortEntities) return true;
+  if (entities.some((entity) =>
+    hasIndexedPortId(entity.entity_id) ||
+    parseUnifiPortUniqueId(entity.unique_id) ||
+    parseUnifiOutletUniqueId(entity.unique_id)
+  )) return true;
 
   const hasRebootControl = entities.some((e) => {
     const id = lower(e?.entity_id);
@@ -279,11 +282,12 @@ export function getDeviceOutletEntities(entities, identity = null) {
     };
     if (control) {
       outlet.entity_id = entity.entity_id;
-      // The integration's original_name comes from the UniFi Console outlet name.
-      outlet.label = normalize(entity.original_name || entity.name) || outlet.label;
+      outlet.label = normalize(entity.child_device_name || entity.original_name || entity.name) || outlet.label;
     } else {
       outlet.power_entity = entity.entity_id;
-      if (!outlet.entity_id) outlet.label = normalize(entity.translation_placeholders?.outlet_name) || outlet.label;
+      if (!outlet.entity_id) {
+        outlet.label = normalize(entity.child_device_name || entity.translation_placeholders?.outlet_name) || outlet.label;
+      }
     }
     outlets.set(parsed.outlet, outlet);
   }
@@ -359,6 +363,49 @@ function flattenEntitiesByDevice(map) {
   return Array.from(map.values()).flat();
 }
 
+function groupEntitiesByDevice(entities) {
+  const grouped = new Map();
+  for (const entity of entities) {
+    if (!entity.device_id) continue;
+    if (!grouped.has(entity.device_id)) grouped.set(entity.device_id, []);
+    grouped.get(entity.device_id).push(entity);
+  }
+  return grouped;
+}
+
+export function isUnifiPortOrOutletDevice(device) {
+  return !!device?.parent_device_id && (device.identifiers || []).some(([domain, identifier]) =>
+    domain === "unifi" && (
+      parseUnifiPortUniqueId(identifier)?.feature === "port_control" ||
+      parseUnifiOutletUniqueId(identifier)?.feature === "outlet_control"
+    )
+  );
+}
+
+function groupUnifiChildrenByParent(devices) {
+  const grouped = new Map();
+  for (const device of devices) {
+    if (!isUnifiPortOrOutletDevice(device)) continue;
+    if (!grouped.has(device.parent_device_id)) grouped.set(device.parent_device_id, []);
+    grouped.get(device.parent_device_id).push(device);
+  }
+  return grouped;
+}
+
+function getDeviceEntities(deviceId, entitiesByDevice, childrenByParent) {
+  const direct = entitiesByDevice.get(deviceId) || [];
+  const children = childrenByParent.get(deviceId);
+  // HA 2026.11 and earlier attach UniFi port and outlet entities directly
+  // to the hardware. HA 2026.12+ attaches them to child devices.
+  if (!children) return direct;
+  return [
+    ...direct,
+    ...children.flatMap((child) => (entitiesByDevice.get(child.id) || [])
+      .filter((entity) => entity.platform === "unifi")
+      .map((entity) => ({ ...entity, child_device_name: child.name }))),
+  ];
+}
+
 export async function getAllData(hass) {
   const now = Date.now();
   const cached = _registryCache.get(hass);
@@ -386,28 +433,11 @@ export async function getAllData(hass) {
     const allEntities = rawEntities || [];
     const entities = allEntities.filter((e) => !e.disabled_by && !e.hidden_by);
 
-    const entitiesByDevice = new Map();
-    for (const entity of entities) {
-      if (!entity.device_id) continue;
-      if (!entitiesByDevice.has(entity.device_id)) {
-        entitiesByDevice.set(entity.device_id, []);
-      }
-      entitiesByDevice.get(entity.device_id).push(entity);
-    }
-
-    const allEntitiesByDevice = new Map();
-    for (const entity of allEntities) {
-      if (!entity.device_id) continue;
-      if (!allEntitiesByDevice.has(entity.device_id)) {
-        allEntitiesByDevice.set(entity.device_id, []);
-      }
-      allEntitiesByDevice.get(entity.device_id).push(entity);
-    }
-
     const data = {
       devices: devices || [],
-      entitiesByDevice,
-      allEntitiesByDevice,
+      entitiesByDevice: groupEntitiesByDevice(entities),
+      allEntitiesByDevice: groupEntitiesByDevice(allEntities),
+      childrenByParent: groupUnifiChildrenByParent(devices || []),
       configEntries: configEntries || [],
     };
 
@@ -1269,12 +1299,12 @@ export function getDeviceRebootEntity(entities) {
 export async function getUnifiDevices(hass, cardConfig = null) {
   if (cardConfig?.fake_device === true) return getFakeDevices();
 
-  const { devices, entitiesByDevice, allEntitiesByDevice, configEntries } = await getAllData(hass);
+  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
 
   const results = [];
   for (const device of devices || []) {
-    const entities = allEntitiesByDevice?.get(device.id) || entitiesByDevice.get(device.id) || [];
+    const entities = getDeviceEntities(device.id, allEntitiesByDevice, childrenByParent);
     if (!isUnifiDevice(device, unifiEntryIds, entities)) continue;
 
     const identity = buildNormalizedDeviceIdentity(device);
@@ -1300,7 +1330,21 @@ export async function getUnifiDevices(hass, cardConfig = null) {
 // Warning helper for editor
 // ─────────────────────────────────────────────────
 
+const PORT_WARNING_TYPES = {
+  port_control: "port_switch",
+  poe_control: "poe_switch",
+  poe_power: "poe_power",
+  link_speed: "link_speed",
+  port_rx: "rx_tx",
+  port_tx: "rx_tx",
+  power_cycle: "power_cycle",
+};
+
 function classifyRelevantEntityType(entity) {
+  if (parseUnifiOutletUniqueId(entity.unique_id)) return null;
+  const port = parseUnifiPortUniqueId(entity.unique_id);
+  if (port) return PORT_WARNING_TYPES[port.feature];
+
   const headerTelemetryType = classifyHeaderTelemetryWarningType(entity);
   if (headerTelemetryType) return headerTelemetryType;
 
@@ -1393,7 +1437,11 @@ export async function getRelevantEntityWarningsForDevice(hass, deviceId) {
   const device = (devices || []).find((d) => d.id === deviceId);
   if (!device) return null;
 
-  const allForDevice = (allEntities || []).filter((e) => e.device_id === deviceId);
+  const allForDevice = getDeviceEntities(
+    deviceId,
+    groupEntitiesByDevice(allEntities || []),
+    groupUnifiChildrenByParent(devices)
+  );
 
   const disabled = {
     port_switch: [],
@@ -1719,6 +1767,9 @@ function ensureSpecialPort(map, key, label) {
 }
 
 function extractPortLabel(entity) {
+  const childName = normalize(entity.child_device_name);
+  if (childName) return /^port \d+$/i.test(childName) ? null : childName;
+
   const isLabelSource =
     (entity.entity_id?.startsWith("button.") && lower(entity.entity_id).includes("power_cycle")) ||
     (entity.entity_id?.startsWith("sensor.") && lower(entity.entity_id).includes("_link_speed")) ||
@@ -1791,6 +1842,7 @@ export function discoverPorts(entities) {
   const ports = new Map();
 
   for (const entity of entities || []) {
+    if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
     const port = extractPortNumber(entity);
     if (!port) continue;
 
@@ -1813,6 +1865,7 @@ export function discoverSpecialPorts(entities) {
   const specials = new Map();
 
   for (const entity of entities || []) {
+    if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
     if (extractPortNumber(entity)) continue;
 
     const special = detectSpecialPortKey(entity);
@@ -2364,14 +2417,13 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     };
   }
 
-  const { devices, entitiesByDevice, allEntitiesByDevice, configEntries } = await getAllData(hass);
+  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
 
   const device = devices.find((d) => d.id === deviceId);
   if (!device) return null;
 
-  const allEntities = allEntitiesByDevice?.get(deviceId) || entitiesByDevice.get(deviceId) || [];
-  let entities = entitiesByDevice.get(deviceId) || [];
+  const allEntities = getDeviceEntities(deviceId, allEntitiesByDevice, childrenByParent);
   if (!isUnifiDevice(device, unifiEntryIds, allEntities)) return null;
 
   const identity = buildNormalizedDeviceIdentity(device);
@@ -2379,6 +2431,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
   const type = classifyDeviceType(identity, capabilities, allEntities, device);
   if (!["switch", "gateway", "access_point", "ups", "power_distribution"].includes(type)) return null;
 
+  let entities = allEntities.filter((entity) => !entity.disabled_by && !entity.hidden_by);
   const needsUID = entities.filter(
     (e) =>
       !e.unique_id &&
@@ -2454,11 +2507,12 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
 
   const numberedPorts = filterPortsByLayout(discoveredPortsRaw, layout);
   const specialPorts = discoverSpecialPorts(entities);
-  const telemetryEntities = allEntities.filter((entity) => !entity?.disabled_by);
-  const telemetry = getDeviceTelemetry(telemetryEntities.length > 0 ? telemetryEntities : entities, hass);
-  const deviceStats = getDeviceStatEntities(entities);
+  const directEntities = entitiesByDevice.get(deviceId) || [];
+  const telemetryEntities = (allEntitiesByDevice.get(deviceId) || []).filter((entity) => !entity.disabled_by);
+  const telemetry = getDeviceTelemetry(telemetryEntities, hass);
+  const deviceStats = getDeviceStatEntities(directEntities);
   const apUplink = type === "access_point"
-    ? resolveAccessPointUplink(hass, entities, devices)
+    ? resolveAccessPointUplink(hass, directEntities, devices)
     : null;
 
   return {
@@ -2467,7 +2521,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     capabilities,
     entities,
     all_entities: allEntities,
-    telemetry_entities: telemetryEntities.length > 0 ? telemetryEntities : entities,
+    telemetry_entities: telemetryEntities,
     type,
     layout,
     specialPorts,
@@ -2475,12 +2529,12 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     model: normalize(device.model),
     manufacturer: normalize(device.manufacturer),
     firmware: extractFirmware(device),
-    online_entity: getDeviceOnlineEntity(entities),
+    online_entity: getDeviceOnlineEntity(directEntities),
     ...deviceStats,
     ap_uplink: apUplink,
-    reboot_entity: getDeviceRebootEntity(entities),
+    reboot_entity: getDeviceRebootEntity(directEntities),
     ...telemetry,
-    outlet_entities: getDeviceOutletEntities(telemetryEntities, identity),
+    outlet_entities: getDeviceOutletEntities(allEntities, identity),
     numberedPorts,
   };
 }
