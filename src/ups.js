@@ -126,7 +126,9 @@ export function getUpsEntityDiagnostics(context, hass, showTelemetry = true) {
   if (!outlets.size) check("ups_outlets", []);
   for (const [index, group] of Array.from(outlets).sort(([a], [b]) => a - b)) {
     const control = group.control[0];
-    const label = control?.original_name || group.power[0]?.translation_placeholders?.outlet_name ||
+    const power = group.power[0];
+    const label = control?.child_device_name || power?.child_device_name ||
+      control?.original_name || power?.translation_placeholders?.outlet_name ||
       control?.name || `Outlet ${index}`;
     check("ups_outlet_control", group.control, label);
     // Strip outlets and PDU USB relays may legitimately have no metering.

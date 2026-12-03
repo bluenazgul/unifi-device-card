@@ -9,10 +9,12 @@ import {
   getDeviceTelemetry,
   getDefaultPort,
   getDefaultPortCandidates,
+  getExplicitPortMedia,
   getLinkLedClass,
   isApPortPanelAvailable,
   isDynamicOutletDetailsEnabled,
   isOutletDeviceType,
+  isUnifiPortOrOutletDevice,
   resolveDisplayPort,
   getPoeStatus,
   getPortSpeedText,
@@ -1036,7 +1038,7 @@ class UnifiDeviceCard extends HTMLElement {
 
     const specialsRaw = mergeSpecialsWithLayout(
       ctx?.layout,
-      ctx?.type === "gateway" ? discoverSpecialPorts(ctx?.entities || []) : [],
+      ctx?.type === "gateway" ? discoverSpecialPorts(ctx.entities, ctx.layout?.interfacePorts) : [],
       discovered
     );
 
@@ -1999,8 +2001,8 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _portMediaType(slot) {
-    const explicitMedia = String(slot?.media || slot?.media_type || "").toLowerCase();
-    if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(explicitMedia)) return explicitMedia;
+    const explicitMedia = getExplicitPortMedia(slot);
+    if (explicitMedia) return explicitMedia;
 
     const label = String(slot?.label || "").toLowerCase();
     const key = String(slot?.key || "").toLowerCase();
@@ -2011,13 +2013,14 @@ class UnifiDeviceCard extends HTMLElement {
     const layoutSlot = Number.isInteger(slot?.port)
       ? (this._ctx?.layout?.specialSlots || []).find((s) => s.port === slot.port)
       : null;
-    const layoutMedia = String(layoutSlot?.media || layoutSlot?.media_type || "").toLowerCase();
-    if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(layoutMedia)) return layoutMedia;
+    const layoutMedia = getExplicitPortMedia(layoutSlot);
+    if (layoutMedia) return layoutMedia;
 
     const layoutKey = String(layoutSlot?.key || "").toLowerCase();
     const layoutLabel = String(layoutSlot?.label || "").toLowerCase();
     const allHints = [label, key, physicalKey, layoutKey, layoutLabel, ...rawEntities].join(" ");
 
+    if (allHints.includes("qsfp")) return "qsfp28";
     if (allHints.includes("sfp28") || allHints.includes("25g")) return "sfp28";
     if (
       allHints.includes("sfp+") ||
@@ -2036,7 +2039,7 @@ class UnifiDeviceCard extends HTMLElement {
 
   _isWanLike(slot) {
     const key = String(slot?.key || "").toLowerCase();
-    return key === "wan" || key === "wan2";
+    return key === "wan" || key === "wan2" || key === "wan3";
   }
 
   _renderContacts() {
@@ -2911,6 +2914,7 @@ class UnifiDeviceCard extends HTMLElement {
       .frontpanel.ap-mesh-pro,
       .frontpanel.ap-outdoor-panel,
       .frontpanel.ap-extender,
+      .frontpanel.ap-u7-mesh-wall,
       .frontpanel.ap-sector,
       .frontpanel.ap-bridge,
       .frontpanel.ap-device-bridge,
@@ -2981,6 +2985,7 @@ class UnifiDeviceCard extends HTMLElement {
       .ap-layout.compact .frontpanel.ap-mesh-pro,
       .ap-layout.compact .frontpanel.ap-outdoor-panel,
       .ap-layout.compact .frontpanel.ap-extender,
+      .ap-layout.compact .frontpanel.ap-u7-mesh-wall,
       .ap-layout.compact .frontpanel.ap-sector,
       .ap-layout.compact .frontpanel.ap-bridge,
       .ap-layout.compact .frontpanel.ap-device-bridge,
@@ -3495,6 +3500,11 @@ class UnifiDeviceCard extends HTMLElement {
       .ap-outdoor-panel-device { width: calc(164px * var(--udc-ap-scale)); aspect-ratio: .68 / 1; border-radius: calc(25px * var(--udc-ap-scale)); }
       .ap-extender-device { width: calc(130px * var(--udc-ap-scale)); aspect-ratio: .62 / 1; border-radius: calc(28px * var(--udc-ap-scale)); }
       .ap-extender-device::after { content: ""; position: absolute; left: 50%; bottom: 5%; width: 27%; height: 7%; transform: translateX(-50%); border-radius: 2px; background: #d8dcdf; }
+      .ap-u7-mesh-wall-device {
+        width: calc(132px * var(--udc-ap-scale));
+        aspect-ratio: 112 / 170;
+        border-radius: 21% / 14%;
+      }
       .ap-sector-device { width: calc(180px * var(--udc-ap-scale)); aspect-ratio: .78 / 1; border-radius: 50% 50% 14% 14% / 18% 18% 8% 8%; }
       .ap-sector-device::before { content: ""; position: absolute; inset: 7% 8% 12%; border: 1px solid rgba(165,174,181,.24); border-radius: inherit; }
       .ap-bridge-device { width: calc(176px * var(--udc-ap-scale)); aspect-ratio: 1 / 1; border-radius: 50%; }
@@ -4041,6 +4051,9 @@ class UnifiDeviceCard extends HTMLElement {
         z-index: 0;
       }
 
+      .media-qsfp28 .port-sfp { width: var(--udc-port-size); }
+      .media-qsfp28 .sfp-top-led { width: 20px; }
+
       .sfp-frame {
         position: absolute;
         inset: 0;
@@ -4468,7 +4481,7 @@ class UnifiDeviceCard extends HTMLElement {
       const isDreamRouter = apFrontStyle === "ap-dream-router";
       const shapedApStyles = new Set([
         "ap-mesh-column", "ap-mesh-antenna", "ap-ac-mesh", "ap-mesh-pro", "ap-outdoor-panel",
-        "ap-extender", "ap-sector", "ap-bridge", "ap-device-bridge", "ap-device-bridge-iot", "ap-device-bridge-pro", "ap-device-bridge-sector", "ap-building-bridge", "ap-e7", "ap-e7-audience", "ap-basestation",
+        "ap-extender", "ap-u7-mesh-wall", "ap-sector", "ap-bridge", "ap-device-bridge", "ap-device-bridge-iot", "ap-device-bridge-pro", "ap-device-bridge-sector", "ap-building-bridge", "ap-e7", "ap-e7-audience", "ap-basestation",
         "ap-dream-machine", "ap-dream-router",
       ]);
       const renderedApStyle = isFiveGBackup || isInWallAp || isU7Outdoor || shapedApStyles.has(apFrontStyle)
@@ -4889,6 +4902,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   if (!devices) return deviceId;
 
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }
 

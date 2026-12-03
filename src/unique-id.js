@@ -52,16 +52,18 @@ export function parseUnifiPortUniqueId(uniqueId) {
   const raw = String(uniqueId ?? "").trim().toLowerCase();
   if (!raw) return null;
 
-  const match = raw.match(/^([a-z0-9_]+)-([0-9a-f:]{17}|[0-9a-f]{12})_(\d+)$/i);
+  const match = raw.match(/^([a-z0-9_]+)-([0-9a-f:]{17}|[0-9a-f]{12})_(\d+|[a-z][a-z0-9.-]*)$/i);
   if (!match) return null;
 
-  const [, prefix, macRaw, portRaw] = match;
+  const [, prefix, macRaw, portKey] = match;
   const feature = PORT_FEATURE_PREFIXES[prefix] || null;
   const mac = normalizeMac(macRaw);
-  const port = Number.parseInt(portRaw, 10);
+  if (!feature || !mac) return null;
 
-  if (!feature || !mac || !Number.isInteger(port)) return null;
-  return { feature, mac, port };
+  // aiounifi uses the interface name when a port has no numeric port_idx.
+  if (/^[a-z]/i.test(portKey)) return { feature, mac, port: null, interfaceName: portKey };
+  const port = Number.parseInt(portKey, 10);
+  return Number.isInteger(port) ? { feature, mac, port } : null;
 }
 
 export function parseUnifiDeviceUniqueId(uniqueId) {
