@@ -176,7 +176,7 @@ function normalizeModelStr(value) {
   return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-const INDEXED_PORT_ID_RE = /(?:^|[_-])(?:port|lan|eth|ethernet)[_-]?(\d+)(?:[_-]|$)|(?:^|[_-])sfp(?:28)?[_-]?(\d+)(?:[_-]|$)/i;
+const INDEXED_PORT_ID_RE = /(?:^|[_-])(?:port|lan|eth|ethernet)[_-]?(\d+)(?:[_-]|$)|(?:^|[_-])q?sfp(?:28)?[_-]?(\d+)(?:[_-]|$)/i;
 
 function findIndexedPortIdMatch(value) {
   const match = String(value || "").match(INDEXED_PORT_ID_RE);
@@ -1721,6 +1721,10 @@ function detectSpecialPortKey(entity) {
     return { key: "wan", label: "WAN" };
   }
 
+  const qsfpMatch = id.match(/_qsfp(?:28)?[_+]?(\d+)[_-]/) || tk.match(/qsfp(?:28)?[_+]?(\d+)/);
+  if (qsfpMatch) return { key: `qsfp28_${qsfpMatch[1]}`, label: `QSFP28 ${qsfpMatch[1]}` };
+  if (id.includes("_qsfp") || tk.includes("qsfp")) return { key: "qsfp28_1", label: "QSFP28" };
+
   const sfp28Match = id.match(/_sfp28[_+]?(\d+)[_-]/) || tk.match(/sfp28[_+]?(\d+)/);
   if (sfp28Match) return { key: `sfp28_${sfp28Match[1]}`, label: `SFP28 ${sfp28Match[1]}` };
   if (id.includes("_sfp28") || tk.includes("sfp28")) return { key: "sfp28_1", label: "SFP28" };
@@ -1914,6 +1918,9 @@ export function mergePortsWithLayout(layout, discoveredPorts) {
   const specialPortNumbers = new Set(
     (layout?.specialSlots || []).map((s) => s.port).filter((p) => p != null)
   );
+  const specialApiPortNumbers = new Set(
+    (layout?.specialSlots || []).map((s) => s.apiPort ?? s.port)
+  );
 
   const merged = [];
   const hasDeclaredPoeRange = hasKnownPoeRange(layout);
@@ -1948,7 +1955,8 @@ export function mergePortsWithLayout(layout, discoveredPorts) {
     if (
       !layout?.preserveDeclaredRows &&
       !layoutPorts.includes(port.port) &&
-      !specialPortNumbers.has(port.port)
+      !specialPortNumbers.has(port.port) &&
+      !specialApiPortNumbers.has(port.port)
     ) {
       merged.push(port);
     }
@@ -2439,7 +2447,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
       !e.unique_id &&
       e.translation_key &&
       PORT_TRANSLATION_KEYS.has(e.translation_key) &&
-      (!hasIndexedPortId(e.entity_id) || /(?:^|[_-])sfp[_+]?\d+(?:[_-]|$)/i.test(lower(e.entity_id))) &&
+      (!hasIndexedPortId(e.entity_id) || /(?:^|[_-])q?sfp[_+]?\d+(?:[_-]|$)/i.test(lower(e.entity_id))) &&
       !/\bport\s+\d+\b/i.test(e.original_name || "")
   );
 
@@ -2753,21 +2761,21 @@ function portObservedClientCount(hass, port) {
   return bestCount;
 }
 
-function explicitPortMedia(port) {
+export function getExplicitPortMedia(port) {
   const media = lower(port?.media || port?.media_type || "");
-  if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(media)) return media;
+  if (["rj45", "sfp", "sfp_plus", "sfp28", "qsfp28"].includes(media)) return media;
   return null;
 }
 
 function isSfpSpecialPort(port) {
   if (port?.kind !== "special") return false;
 
-  const media = explicitPortMedia(port);
+  const media = getExplicitPortMedia(port);
   if (media === "rj45") return false;
   if (media) return media !== "rj45";
 
   const key = lower(port?.physical_key || port?.key || "");
-  return key.startsWith("sfp_") || key.startsWith("sfp28_");
+  return key.startsWith("sfp_") || key.startsWith("sfp28_") || key.startsWith("qsfp28_");
 }
 
 /**
@@ -2776,7 +2784,7 @@ function isSfpSpecialPort(port) {
  * "sfp_2" in their entity IDs rather than being declared as special slots.
  */
 export function isSfpLikePort(port) {
-  const media = explicitPortMedia(port);
+  const media = getExplicitPortMedia(port);
   if (media === "rj45") return false;
   if (media) return media !== "rj45";
   if (isSfpSpecialPort(port)) return true;

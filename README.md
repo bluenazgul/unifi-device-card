@@ -387,25 +387,36 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | USW Industrial (`USWINDUSTRIAL`) | 8 + 2 SFP+ | Silver |
 | USW Aggregation (`USL8A`) | 8 SFP+ | Silver |
 | USW Pro Aggregation (`USAGGPRO`) | 28 SFP+ + 4 SFP28 | Silver |
+| Pro XG Aggregation (`USWF003`) | 32 SFP28 | Silver |
 | USW Ultra (`USWULTRA`) | 8 | White |
 | USW Ultra 60W (`USWULTRA60W`) | 8 | White |
 | USW Ultra 210W (`USWULTRA210W`) | 8 | White |
 | USW Pro XG 8 PoE (`USWPROXG8POE`) | 8 + 2 SFP+ | Silver |
+| USW Pro 8 PoE (`USLP8P`) | 8 + 2 SFP+ | Silver |
+| Long-Range Switch 8 PoE (`USWED99`) | 8 long-range RJ45 + GbE/SFP combo uplink | Silver |
 | USW Pro XG 10 PoE (`USWPROXG10POE`) | 10 + 2 SFP+ | Silver |
-| USW Pro XG 24 / 24 PoE (`USWPROXG24`, `USWPROXG24POE`) | 24 + 2 SFP+ | Silver |
-| USW Pro XG 48 / 48 PoE (`USWPROXG48`, `USWPROXG48POE`) | 48 + 4 SFP+ | Silver |
+| USW Pro XG 24 / 24 PoE (`USWPROXG24`, `USWPROXG24POE`) | 24 + 2 SFP28 | Silver |
+| USW Pro XG 48 / 48 PoE (`USWPROXG48`, `USWPROXG48POE`) | 48 + 4 SFP28 | Silver |
 | USW Pro HD 24 / 24 PoE (`USWPROHD24`, `USWPROHD24POE`) | 24 + 4 SFP+ | Silver |
-| Enterprise Campus 24 PoE / 24S PoE (`ECS24POE`, `ECS24SPOE`) | 24 + 4 SFP28 | Silver |
-| Enterprise Campus 48 PoE / 48S PoE (`ECS48POE`, `ECS48SPOE`) | 48 + 4 SFP28 | Silver |
-| Enterprise Campus Aggregation (`ECSAGGREGATION`) | 32 SFP28 | Silver |
+| Enterprise Campus 24 PoE (`ECS24POE`) | 24 + 2 SFP28 | Silver |
+| Enterprise Campus 48 PoE (`ECS48POE`) | 48 + 4 SFP28 | Silver |
+| Enterprise Campus 24S / 24S PoE (`USWF005`, `USWF004`) | 24 + 4 SFP28 + 2 QSFP28 | Silver |
+| Enterprise Campus 48S / 48S PoE (`USWF007`, `USWF006`) | 48 + 4 SFP28 + 2 QSFP28 | Silver |
+| Enterprise Campus Aggregation (`ECSAGGREGATION`, `USWF066`) | 48 SFP28 + 6 QSFP28 | Silver |
+| Enterprise Campus Switch Core (`USWF07D`) | 32 QSFP28 | Silver |
+| Enterprise Audio/Video XG 24 PoE (`USWF001`) | 24 + 4 QSFP28 | Silver |
+| Enterprise Audio/Video Fiber (`USWF002`) | 20 SFP+ + 2 QSFP28 | Silver |
 | UniFi Cable Internet (`UCI`) | 1 LAN | Silver |
 | Enterprise Fortress Gateway (`EFG`) | Gateway ports | Silver |
+| Enterprise Firewall Core (`UDMEA4B`) | 10 RJ45 + 4 SFP28 + 4 QSFP28 | Silver |
 | Dream Machine Pro Max (`UDMPROMAX`) | 8 + WAN/SFP+ | Silver |
-| Dream Machine Beast (`UDMBEAST`) | 8 + WAN/SFP+ | Silver |
+| Dream Machine Beast (`UDMBEAST`, `UDMEA4C`) | 10 RJ45 + 2 SFP+ + 2 SFP28 | Silver |
 | Dream Router 7 (`UDR7`) | 3 + WAN (RJ45) + SFP+ WAN | White |
 | Cloud Gateway Ultra (`UCGULTRA`, `UDRULT`) | 4 + WAN | White |
 | Cloud Gateway Max (`UCGMAX`) | 4 + WAN | White |
 | Cloud Gateway Fiber (`UCGFIBER`) | 4 + WAN + 2 SFP+ | White |
+| Gateway Fiber (`UXGA6AA`) | 4 + WAN + 2 SFP+ | White |
+| Gateway Enterprise (`UXGENT`) | 2 RJ45 + 2 SFP+ + 2 SFP28 | Silver |
 | Cloud Gateway Industrial (`UCGINDUSTRIAL`) | 4 + WAN + SFP+ | White |
 | Dream Machine (`UDM`) | 4 + WAN | White |
 | Dream Router (`UDR`) | 4 + WAN | White |
@@ -427,21 +438,22 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | Design | Explicitly recognized models | Display behavior |
 |---|---|---|
 | Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
-| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`), UAP AC In-Wall Pro (`UAPACIWPRO`), UAP In-Wall HD (`UAPIWHD`), U6 In-Wall (`U6IW`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`U7IW`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
+| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`), UAP In-Wall HD (`UAPIWHD`), U6 In-Wall (`U6IW`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
 | Mesh column | FlexHD, U6 Mesh, U7 Mesh | Identical tall, rounded scalable enclosure for all three models, with the LED ring around the top cap |
 | Antenna mesh | UAP-Outdoor5 | Scalable narrow enclosure with external antennas |
 | AC Mesh | UAP AC Mesh | Scalable slim capsule enclosure with two long angled antennas |
 | U6 Mesh Pro | U6 Mesh Pro | Scalable narrow rectangular enclosure with a horizontal front LED |
-| Outdoor panel | UAP AC Mesh Pro, UK Ultra | Scalable weatherproof panel enclosure |
+| Outdoor panel | UAP AC Mesh Pro, UK Ultra, U7 Industrial (`UAPA6BE`) | Scalable weatherproof panel enclosure |
 | Extender | BeaconHD, U6 Extender | Scalable wall-plug extender enclosure |
+| Wall-plug mesh | U7 Mesh Wall (`UAPA6BF`) | Compact wall-plug enclosure with WiFi mesh status |
 | Device Bridge Pro Sector | UDB-Pro-Sector | Scalable tall rounded sector enclosure without a front LED |
 | Building Bridge | UBB, UBB XG | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
 | Device Bridge | UDB | Scalable tall enclosure with five vertical front status LEDs and an upper antenna connector |
 | Device Bridge IoT | UDB-IoT | Scalable compact enclosure with five vertical front status LEDs and a tall upper antenna |
 | Device Bridge Pro | UDB-Pro | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
 | Bridge | U-AirWire, Device Bridge Switch | Scalable directional bridge enclosure |
-| E7 | E7, U7 Enterprise, E7 Campus | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
-| E7 Audience | E7-Audience | Scalable wide rounded enclosure with a lower center connection and LED edge glow; no front LED is shown |
+| E7 | E7, U7 Enterprise, E7 Campus, E7 Campus Indoor (`UAPA6BC`) | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
+| E7 Audience | E7-Audience, E7 Audience Indoor (`UAPA6AF`) | Scalable wide rounded enclosure with a lower center connection and LED edge glow; no front LED is shown |
 | WiFi BaseStation XG | UWB-XG | Scalable wide enclosure with lower antenna connections and an LED edge glow |
 | U7 Outdoor | U7 Outdoor (`U7OUTDOOR`, `UKPW`), U7 Pro Outdoor (`U7PROOUTDOOR`) | Dedicated scalable outdoor enclosure with lower status LED |
 | 5G Backup | UniFi 5G Backup (`UMBBE634`) | Dedicated scalable HTML device and display with signal bars, uptime, CPU, and RAM |

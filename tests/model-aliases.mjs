@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import { classifyDeviceType } from "../src/classify.js";
 import {
@@ -14,6 +15,63 @@ import {
   MODEL_REGISTRY,
   resolveModelKey,
 } from "../src/model-registry.js";
+
+test("UniFi Network catalogue codes and product names resolve to the approved layouts", () => {
+  // Controller codes from the UniFi Network 11.0.104.0 hardware and product catalogues.
+  const models = [
+    ["UDMEA4B", "EF-Core", "Enterprise Firewall Core", "gateway", 18],
+    ["UDMEA4C", "UDM-Beast", "UDM Beast", "gateway", 14],
+    ["UXGENT", "UXG-Enterprise", "Gateway Enterprise", "gateway", 6],
+    ["UXGA6AA", "UXG-Fiber", "Gateway Fiber", "gateway", 7],
+    ["USWF07D", "ECS-Core", "Enterprise Campus Switch Core", "switch", 32],
+    ["USWF003", "USW-Pro-XG-Aggregation", "USW Pro XG Aggregation", "switch", 32],
+    ["USWF005", "ECS-24S", "ECS 24S", "switch", 30],
+    ["USWF007", "ECS-48S", "ECS 48S", "switch", 54],
+    ["USWF004", "ECS-24S-PoE", "ECS 24S PoE", "switch", 30],
+    ["USWF006", "ECS-48S-PoE", "ECS 48S PoE", "switch", 54],
+    ["USWF067", "ECS-24-PoE", "ECS 24 PoE", "switch", 26],
+    ["USWF069", "ECS-48-PoE", "ECS 48 PoE", "switch", 52],
+    ["USWF066", "ECS-Aggregation", "ECS Aggregation", "switch", 54],
+    ["USWF001", "EAV-XG-24-PoE", "Enterprise Audio/Video XG 24 PoE", "switch", 28],
+    ["USWF002", "EAV-Fiber", "Enterprise Audio/Video Fiber", "switch", 22],
+    ["USWED99", "USW-LR-Switch-8-PoE", "Long-Range Switch 8 PoE", "switch", 10],
+    ["USLP8P", "USW-Pro-8-PoE", "USW Pro 8 PoE", "switch", 10],
+    ["UAPA6BE", "U7-Industrial", "U7 Industrial", "access_point", 0],
+    ["UAPA6BF", "U7-Mesh-Wall", "U7 Mesh Wall", "access_point", 0],
+    ["UAPA6BC", "E7-Campus-Indoor", "E7 Campus Indoor", "access_point", 0],
+    ["UAPA6AF", "E7-Audience-Indoor", "E7 Audience Indoor", "access_point", 0],
+    ["UAPA6B3", "U7-LR", "U7 LR", "access_point", 0],
+    ["UAPA6A5", "U7-IW", "U7 In-Wall", "access_point", 0],
+    ["UAPL6", "U6+", "U6+", "access_point", 0],
+    ["U7LR", "UAP-AC-LR", "UAP AC LR", "access_point", 0],
+    ["U7IW", "UAP-AC-IW", "UAP AC In-Wall", "access_point", 0],
+  ];
+
+  for (const [code, product, displayModel, kind, portCount] of models) {
+    for (const device of [{ model: code }, { model_id: code, model: product }, { model: product }]) {
+      const layout = getDeviceLayout(device);
+      assert.deepEqual([layout.displayModel, layout.kind, layout.portCount], [displayModel, kind, portCount], JSON.stringify(device));
+      assert.equal(classifyDeviceType(device, {}, [], device), kind, JSON.stringify(device));
+    }
+  }
+});
+
+test("updated optical layouts preserve media, PoE capability and saved aggregation keys", () => {
+  const eav = getDeviceLayout({ model: "USWF001" });
+  assert.deepEqual(eav.specialSlots.map(({ port, media }) => [port, media]),
+    [[25, "qsfp28"], [26, "qsfp28"], [27, "qsfp28"], [28, "qsfp28"]]);
+  assert.deepEqual(eav.poePortRange, [1, 24]);
+
+  const campus = getDeviceLayout({ model: "USWF005" });
+  assert.equal(campus.poePortRange, undefined);
+  assert.deepEqual(campus.specialSlots.map(({ media }) => media),
+    ["sfp28", "sfp28", "sfp28", "sfp28", "qsfp28", "qsfp28"]);
+
+  const aggregation = getDeviceLayout({ model: "USWF066" });
+  assert.equal(aggregation.specialSlots.find(({ key }) => key === "sfp_28")?.port, 28);
+  assert.equal(aggregation.specialSlots.find(({ key }) => key === "sfp28_1")?.port, 29);
+  assert.equal(aggregation.specialSlots.find(({ key }) => key === "qsfp28_6")?.port, 54);
+});
 
 for (const identifier of ["UX7", "UDMA69", "UDMA69B", "UniFi Express 7"]) {
   for (const field of ["model", "model_id"]) {

@@ -288,4 +288,24 @@ test("#330: Security Gateways bind interface names to their physical ports", asy
   }
 });
 
+test("EF-Core binds each optical cage to its controller index without duplicating ports", async () => {
+  const device = { ...registeredDevice, model: "UDMEA4B" };
+  const portKeys = [...Array.from({ length: 15 }, (_, index) => index + 1), 19, 23, 27, 31];
+  for (const onChildDevices of [false, true]) {
+    const registry = portRegistry(device, portKeys, onChildDevices);
+    const context = await getDeviceContext(registry, device.id);
+    const numbered = mergePortsWithLayout(context.layout, context.numberedPorts);
+    const specials = mergeSpecialsWithLayout(context.layout, context.specialPorts, context.numberedPorts);
+    assert.deepEqual(numbered.map(({ port }) => port), [1, 2, 3, 4, 5, 6, 7, 8, 10]);
+    assert.deepEqual(specials.filter(({ media }) => media === "qsfp28").map(({ key, port, speed_entity }) =>
+      [key, port, speed_entity]), [
+      ["qsfp28_1", 15, "sensor.link_14"],
+      ["qsfp28_2", 16, "sensor.link_15"],
+      ["wan3", 17, "sensor.link_16"],
+      ["qsfp28_4", 18, "sensor.link_17"],
+    ]);
+    assert.equal(numbered.length + specials.length, 18);
+  }
+});
+
 console.log("Child-device registry compatibility checks passed.");

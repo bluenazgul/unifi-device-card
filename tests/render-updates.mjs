@@ -149,6 +149,29 @@ for (const [model, portCount] of [["UDMPRO", 11], ["US8P60", 8]]) {
   });
 }
 
+test("Campus Switch Core renders every QSFP28 cage on the physical panel", async () => {
+  const { card } = await fixture("USWF07D", {}, true);
+  const ports = card.shadowRoot.querySelectorAll(".port.media-qsfp28");
+  assert.equal(ports.length, 32);
+  assert.equal(ports[31].dataset.key, "qsfp28_32");
+  assert.equal(card._buildSlotData(card._ctx).specials[0].speed_entity, "sensor.port_1_link_speed");
+});
+
+for (const [model, style] of [["UAPA6BC", "ap-e7"], ["UAPA6AF", "ap-e7-audience"]]) {
+  test(`${model} renders both E7 Indoor uplinks from their child devices`, async () => {
+    const { card } = await fixture(model, {}, true);
+    assert.ok(card.shadowRoot.querySelector(`.frontpanel.${style}`));
+    const panel = card.shadowRoot.querySelector(".integrated-ports");
+    assert.deepEqual(Array.from(panel.querySelectorAll(".port"), (port) => port.dataset.key), ["port-1", "port-2"]);
+  });
+}
+
+test("U7 Mesh Wall uses the wall-plug face without a wired port panel", async () => {
+  const { card } = await fixture("UAPA6BF", {}, true);
+  assert.ok(card.shadowRoot.querySelector(".ap-u7-mesh-wall-device"));
+  assert.equal(card.shadowRoot.querySelector(".integrated-ports"), null);
+});
+
 for (const identifier of ["UDMA69", "UDMA69B"]) {
   for (const field of ["model", "model_id"]) {
     test(`#323: Express 7 with ${field}=${identifier} renders only LAN and WAN`, async () => {
