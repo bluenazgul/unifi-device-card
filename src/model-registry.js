@@ -16,6 +16,19 @@ function normalizeModelKey(value) {
   return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+function normalizeModelIdentifier(value) {
+  const identifier = String(value ?? "").trim().toUpperCase();
+  // The unhyphenated U7IW and U7LR are controller codes for older AC models.
+  if (identifier === "U7-IW" || identifier === "U7 IW") return "UAPA6A5";
+  if (identifier === "U7-LR" || identifier === "U7 LR") return "G7LR";
+  return normalizeModelKey(identifier.replace(/\bU6\+$/, "U6PLUS"));
+}
+
+function opticalSlots(media, ports, keyPrefix = media === "sfp_plus" ? "sfp" : media) {
+  const label = { sfp: "SFP", sfp_plus: "SFP+", sfp28: "SFP28", qsfp28: "QSFP28" }[media];
+  return ports.map((port, index) => ({ key: `${keyPrefix}_${index + 1}`, label: `${label} ${port}`, port, media }));
+}
+
 function apModel(displayModel, options = {}) {
   return {
     kind: "access_point",
@@ -38,7 +51,7 @@ const EXPRESS_7_MODEL_IDS = new Set(["UX7", "UDMA69", "UDMA69B"]);
 export const AP_FRONT_STYLES = new Set([
   "ap-disc", "ap-in-wall", "ap-u7-outdoor", "ap-5g-backup",
   "ap-mesh-column", "ap-mesh-antenna", "ap-ac-mesh", "ap-mesh-pro", "ap-outdoor-panel",
-  "ap-extender", "ap-sector", "ap-bridge", "ap-device-bridge", "ap-device-bridge-iot", "ap-device-bridge-pro", "ap-device-bridge-sector", "ap-building-bridge", "ap-e7", "ap-e7-audience", "ap-basestation",
+  "ap-extender", "ap-u7-mesh-wall", "ap-sector", "ap-bridge", "ap-device-bridge", "ap-device-bridge-iot", "ap-device-bridge-pro", "ap-device-bridge-sector", "ap-building-bridge", "ap-e7", "ap-e7-audience", "ap-basestation",
   "ap-dream-machine", "ap-dream-router",
 ]);
 
@@ -128,11 +141,25 @@ export function applyPortsPerRowOverride(layout, portsPerRow) {
 //   "wan"      → WAN / internet uplink (always a special port)
 //   "sfp_N"    → SFP / SFP+ fibre uplink (always a special port)
 //   "sfp28_N"  → 25G SFP28 uplink
+//   "qsfp28_N" → 100G QSFP28 uplink
 //   "uplink"   → generic uplink without dedicated WAN function (switches)
 //
 // rows: only contains *LAN* RJ45 port numbers.
 // portCount: total physical ports including special slots.
 // ─────────────────────────────────────────────────────────────────────────────
+const ECS_24S_LAYOUT = {
+  kind: "switch", frontStyle: "eight-grid", theme: "silver",
+  rows: [range(1, 8), range(9, 16), range(17, 24)],
+  portCount: 30,
+  specialSlots: [...opticalSlots("sfp28", range(25, 28), "sfp"), ...opticalSlots("qsfp28", [29, 30])],
+};
+const ECS_48S_LAYOUT = {
+  kind: "switch", frontStyle: "quad-row", theme: "silver",
+  rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
+  portCount: 54,
+  specialSlots: [...opticalSlots("sfp28", range(49, 52), "sfp"), ...opticalSlots("qsfp28", [53, 54])],
+};
+
 export const MODEL_REGISTRY = {
 
   // SmartPower devices use an outlet overview rather than a chassis rendering.
@@ -212,6 +239,8 @@ export const MODEL_REGISTRY = {
   G7LR: apModel("U7 LR"),
   UAPA6A5: apModel("U7 In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
   U7MESH: apModel("U7 Mesh", { frontStyle: "ap-mesh-column" }),
+  U7MESHWALL: apModel("U7 Mesh Wall", { frontStyle: "ap-u7-mesh-wall" }),
+  U7INDUSTRIAL: apModel("U7 Industrial", { frontStyle: "ap-outdoor-panel" }),
   U7LITE: apModel("U7 Lite"),
   U7OUTDOOR: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
   UKPW: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
@@ -223,7 +252,9 @@ export const MODEL_REGISTRY = {
   E7: apModel("E7", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   U7ENTERPRISE: apModel("U7 Enterprise", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7CAMPUS: apModel("E7 Campus", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
+  E7CAMPUSINDOOR: apModel("E7 Campus Indoor", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7AUDIENCE: apModel("E7 Audience", { frontStyle: "ap-e7-audience", apEdgeGlow: true }),
+  E7AUDIENCEINDOOR: apModel("E7 Audience Indoor", { frontStyle: "ap-e7-audience", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   UKULTRA: apModel("UK Ultra", { frontStyle: "ap-outdoor-panel" }),
   UBB: apModel("UBB", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
   UBBXG: apModel("UBB XG", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
@@ -756,6 +787,37 @@ export const MODEL_REGISTRY = {
   // SWITCHES — Current high-density / campus families
   // ══════════════════════════════════════════════════════════════════════════
 
+  USWLRSWITCH8POE: {
+    kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
+    portCount: 10, displayModel: "Long-Range Switch 8 PoE", theme: "silver",
+    poePortRange: [1, 8],
+    specialSlots: [
+      { key: "uplink", label: "GbE RJ45 9", port: 9, media: "rj45" },
+      ...opticalSlots("sfp", [10]),
+    ],
+  },
+  USWPRO8POE: {
+    kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
+    portCount: 10, displayModel: "USW Pro 8 PoE", theme: "silver",
+    poePortRange: [1, 8],
+    specialSlots: opticalSlots("sfp_plus", [9, 10]),
+  },
+  USWPROXGAGGREGATION: {
+    kind: "switch", frontStyle: "single-row", rows: [],
+    portCount: 32, displayModel: "USW Pro XG Aggregation", theme: "silver",
+    specialSlots: opticalSlots("sfp28", range(1, 32)),
+  },
+  EAVXG24POE: {
+    kind: "switch", frontStyle: "eight-grid", rows: [range(1, 8), range(9, 16), range(17, 24)],
+    portCount: 28, displayModel: "Enterprise Audio/Video XG 24 PoE", theme: "silver",
+    poePortRange: [1, 24],
+    specialSlots: opticalSlots("qsfp28", range(25, 28)),
+  },
+  EAVFIBER: {
+    kind: "switch", frontStyle: "single-row", rows: [],
+    portCount: 22, displayModel: "Enterprise Audio/Video Fiber", theme: "silver",
+    specialSlots: [...opticalSlots("sfp_plus", range(1, 20)), ...opticalSlots("qsfp28", [21, 22])],
+  },
   USWPROXG8POE: {
     kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
     portCount: 10, displayModel: "USW Pro XG 8 PoE", theme: "silver",
@@ -842,38 +904,49 @@ export const MODEL_REGISTRY = {
   ECS24POE: {
     kind: "switch", frontStyle: "eight-grid",
     rows: [range(1, 8), range(9, 16), range(17, 24)],
-    portCount: 28, displayModel: "ECS 24 PoE", theme: "silver",
+    portCount: 26, displayModel: "ECS 24 PoE", theme: "silver",
     poePortRange: [1, 24],
-    specialSlots: range(25, 28).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p })),
+    specialSlots: opticalSlots("sfp28", [25, 26], "sfp"),
+  },
+  ECS24S: {
+    ...ECS_24S_LAYOUT,
+    displayModel: "ECS 24S",
   },
   ECS24SPOE: {
-    kind: "switch", frontStyle: "eight-grid",
-    rows: [range(1, 8), range(9, 16), range(17, 24)],
-    portCount: 28, displayModel: "ECS 24S PoE", theme: "silver",
+    ...ECS_24S_LAYOUT,
+    displayModel: "ECS 24S PoE",
     poePortRange: [1, 24],
-    specialSlots: range(25, 28).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p })),
   },
   ECS48POE: {
     kind: "switch", frontStyle: "quad-row",
     rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
     portCount: 52, displayModel: "ECS 48 PoE", theme: "silver",
     poePortRange: [1, 48],
-    specialSlots: range(49, 52).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p })),
+    specialSlots: opticalSlots("sfp28", range(49, 52), "sfp"),
+  },
+  ECS48S: {
+    ...ECS_48S_LAYOUT,
+    displayModel: "ECS 48S",
   },
   ECS48SPOE: {
-    kind: "switch", frontStyle: "quad-row",
-    rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
-    portCount: 52, displayModel: "ECS 48S PoE", theme: "silver",
+    ...ECS_48S_LAYOUT,
+    displayModel: "ECS 48S PoE",
     poePortRange: [1, 48],
-    specialSlots: range(49, 52).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p })),
   },
   ECSAGGREGATION: {
     kind: "switch", frontStyle: "single-row", rows: [],
-    portCount: 32, displayModel: "ECS Aggregation", theme: "silver",
+    portCount: 54, displayModel: "ECS Aggregation", theme: "silver",
     specialSlots: [
-      ...range(1, 28).map((p) => ({ key: `sfp_${p}`, label: `SFP+ ${p}`, port: p })),
-      ...range(29, 32).map((p, i) => ({ key: `sfp28_${i + 1}`, label: `25G ${i + 1}`, port: p })),
+      // Keep saved default-port keys bound to their original physical ports.
+      ...opticalSlots("sfp28", range(1, 28), "sfp"),
+      ...opticalSlots("sfp28", range(29, 48)),
+      ...opticalSlots("qsfp28", range(49, 54)),
     ],
+  },
+  ECSCORE: {
+    kind: "switch", frontStyle: "single-row", rows: [],
+    portCount: 32, displayModel: "Enterprise Campus Switch Core", theme: "silver",
+    specialSlots: opticalSlots("qsfp28", range(1, 32)),
   },
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -897,6 +970,23 @@ export const MODEL_REGISTRY = {
       { key: "sfp28_2", label: "25G 2", port: 6, media: "sfp28" },
     ],
   },
+  EFCORE: {
+    kind: "gateway", frontStyle: "gateway-rack", rows: [[...range(1, 8), 10]],
+    portCount: 18, displayModel: "Enterprise Firewall Core", theme: "silver",
+    specialSlots: [
+      { key: "wan", label: "10G RJ45 WAN", port: 9, media: "rj45" },
+      ...opticalSlots("sfp28", range(11, 14)).map((slot) =>
+        slot.port === 13 ? { ...slot, key: "wan2", label: "25G SFP28 WAN" } : slot
+      ),
+      // The controller reserves four API indices per QSFP28 cage for breakout.
+      ...opticalSlots("qsfp28", range(15, 18)).map((slot, index) => {
+        const apiPort = 15 + index * 4;
+        return slot.port === 17
+          ? { ...slot, key: "wan3", label: "100G QSFP28 WAN", apiPort }
+          : { ...slot, apiPort };
+      }),
+    ],
+  },
   UDMPROMAX: {
     kind: "gateway", frontStyle: "gateway-rack", rows: [range(1, 8)],
     portCount: 11, displayModel: "UDM Pro Max", theme: "silver",
@@ -907,12 +997,12 @@ export const MODEL_REGISTRY = {
     ],
   },
   UDMBEAST: {
-    kind: "gateway", frontStyle: "gateway-rack", rows: [range(1, 8)],
-    portCount: 11, displayModel: "UDM Beast", theme: "silver",
+    kind: "gateway", frontStyle: "gateway-rack", rows: [[...range(1, 8), 10]],
+    portCount: 14, displayModel: "UDM Beast", theme: "silver",
     specialSlots: [
-      { key: "wan", label: "WAN", port: 9 },
-      { key: "sfp_1", label: "SFP+ 1", port: 10 },
-      { key: "sfp_2", label: "SFP+ 2", port: 11 },
+      { key: "wan", label: "10G WAN", port: 9, media: "rj45" },
+      ...opticalSlots("sfp_plus", [11, 12]),
+      ...opticalSlots("sfp28", [13, 14]),
     ],
   },
   UCGULTRA: {
@@ -1036,6 +1126,26 @@ export const MODEL_REGISTRY = {
     portCount: 5, displayModel: "UXG Max", theme: "white",
     specialSlots: [{ key: "wan", label: "WAN", port: 5 }],
   },
+  UXGFIBER: {
+    kind: "gateway", frontStyle: "gateway-single-row", rows: [range(1, 4)],
+    portCount: 7, displayModel: "Gateway Fiber", theme: "white",
+    poePortRange: [4, 4],
+    specialSlots: [
+      { key: "wan", label: "10G RJ45 WAN", port: 5, media: "rj45" },
+      { key: "sfp_1", label: "SFP+ LAN", port: 6, media: "sfp_plus" },
+      { key: "sfp_2", label: "SFP+ WAN", port: 7, media: "sfp_plus" },
+    ],
+  },
+  UXGENTERPRISE: {
+    kind: "gateway", frontStyle: "gateway-rack", rows: [[2]],
+    portCount: 6, displayModel: "Gateway Enterprise", theme: "silver",
+    specialSlots: [
+      { key: "wan", label: "2.5G WAN", port: 1, media: "rj45" },
+      ...opticalSlots("sfp_plus", [3, 4]),
+      { key: "wan2", label: "25G WAN", port: 5, media: "sfp28" },
+      { key: "sfp28_2", label: "SFP28 6", port: 6, media: "sfp28" },
+    ],
+  },
   UTR: {
     kind: "gateway", frontStyle: "gateway-single-row", rows: [[2]],
     portCount: 2, displayModel: "UniFi Travel Router", theme: "white",
@@ -1058,6 +1168,7 @@ export const MODEL_REGISTRY = {
   UGW3: {
     kind: "gateway", frontStyle: "gateway-single-row", rows: [[2]],
     portCount: 3, displayModel: "UniFi Security Gateway", theme: "white",
+    interfacePorts: { eth0: 1, eth1: 2, eth2: 3 },
     specialSlots: [
       { key: "wan",  label: "WAN",   port: 1 },
       { key: "wan2", label: "WAN2/LAN2", port: 3 },
@@ -1066,6 +1177,7 @@ export const MODEL_REGISTRY = {
   UGW4: {
     kind: "gateway", frontStyle: "gateway-rack", rows: [[3, 4]],
     portCount: 6, displayModel: "USG Pro 4", theme: "silver",
+    interfacePorts: { eth0: 3, eth1: 4, eth2: 1, eth3: 2 },
     specialSlots: [
       { key: "wan",   label: "WAN 1", port: 1 },
       { key: "wan2",  label: "WAN 2", port: 2 },
@@ -1154,13 +1266,58 @@ export function validateModelRegistry() {
   }));
 }
 
+// Model codes are from the UniFi Network hardware catalogue and Ubiquiti product catalogue.
+const MODEL_ALIASES = {
+  UDMEA4B: "EFCORE",
+  ENTERPRISEFIREWALLCORE: "EFCORE",
+  UDMEA4C: "UDMBEAST",
+  UXGA6AA: "UXGFIBER",
+  GATEWAYFIBER: "UXGFIBER",
+  UXGENT: "UXGENTERPRISE",
+  GATEWAYENTERPRISE: "UXGENTERPRISE",
+  USWED99: "USWLRSWITCH8POE",
+  LONGRANGESWITCH8POE: "USWLRSWITCH8POE",
+  USLP8P: "USWPRO8POE",
+  PRO8POE: "USWPRO8POE",
+  SWITCHPRO8POE: "USWPRO8POE",
+  USWF001: "EAVXG24POE",
+  EAV24POE: "EAVXG24POE",
+  ENTERPRISEAUDIOVIDEOXG24POE: "EAVXG24POE",
+  SWITCHENTERPRISEAVXG24POE: "EAVXG24POE",
+  USWF002: "EAVFIBER",
+  EAVAGGREGATION: "EAVFIBER",
+  ENTERPRISEAUDIOVIDEOFIBER: "EAVFIBER",
+  SWITCHENTERPRISEAVFIBER: "EAVFIBER",
+  USWF003: "USWPROXGAGGREGATION",
+  PROXGAGGREGATION: "USWPROXGAGGREGATION",
+  SWITCHPROXGAGGREGATION: "USWPROXGAGGREGATION",
+  USWF005: "ECS24S",
+  ENTERPRISECAMPUS24S: "ECS24S",
+  SWITCHENTERPRISECAMPUS24S: "ECS24S",
+  USWF007: "ECS48S",
+  ENTERPRISECAMPUS48S: "ECS48S",
+  SWITCHENTERPRISECAMPUS48S: "ECS48S",
+  USWF07D: "ECSCORE",
+  ENTERPRISECAMPUSSWITCHCORE: "ECSCORE",
+  SWITCHENTERPRISECAMPUSCORE: "ECSCORE",
+  UAPA6AF: "E7AUDIENCEINDOOR",
+  UAPA6BC: "E7CAMPUSINDOOR",
+  UAPA6BE: "U7INDUSTRIAL",
+  UAPA6BF: "U7MESHWALL",
+  UAPA6B3: "G7LR",
+  U7LONGRANGE: "G7LR",
+  ACCESSPOINTU7LONGRANGE: "G7LR",
+  UAPL6: "U6PLUS",
+};
+
 export function resolveModelKey(device) {
-  const modelId = normalizeModelKey(device?.model_id);
+  const modelId = normalizeModelIdentifier(device?.model_id);
   const candidates = [device?.model_id, device?.model, device?.hw_version, device?.name, device?.name_by_user]
     .filter(Boolean)
-    .map(normalizeModelKey);
+    .map(normalizeModelIdentifier);
 
   if (modelId && MODEL_REGISTRY[modelId]) return modelId;
+  if (MODEL_ALIASES[modelId]) return MODEL_ALIASES[modelId];
   if (modelId.includes("UDM67A")) return "UDMPRO";
 
   const productCandidates = [device?.model, device?.hw_version]
@@ -1177,6 +1334,7 @@ export function resolveModelKey(device) {
     if (!candidate) continue;
 
     if (MODEL_REGISTRY[candidate]) return candidate;
+    if (MODEL_ALIASES[candidate]) return MODEL_ALIASES[candidate];
 
     if (candidate === "USPSTRIP" || candidate === "SMARTPOWERSTRIP") return "UP6";
     if (["USPPDUPRO", "SMARTPOWERPDUPRO", "POWERDISTRIBUTIONPRO"].includes(candidate)) return "USPPDUP";
@@ -1250,7 +1408,9 @@ export function resolveModelKey(device) {
     if (candidate.includes("G7LR"))               return "G7LR";
     if (candidate.includes("U7LR"))               return "U7LR";
     if (candidate.includes("U7MSH"))              return "U7MSH";
+    if (candidate.includes("U7MESHWALL"))         return "U7MESHWALL";
     if (candidate.includes("U7MESH"))             return "U7MESH";
+    if (candidate.includes("U7INDUSTRIAL"))       return "U7INDUSTRIAL";
     if (candidate.includes("U7LITE"))             return "U7LITE";
     if (candidate.includes("U7ULTRA"))            return "U7LITE";
     if (candidate.includes("U7UKU"))              return "UKULTRA";
@@ -1270,7 +1430,9 @@ export function resolveModelKey(device) {
     if (candidate.includes("UKPW"))               return "UKPW";
     if (candidate.includes("UWBXG"))              return "UWBXG";
     if (candidate.includes("UAPA6B1"))            return "E7CAMPUS";
+    if (candidate.includes("E7CAMPUSINDOOR"))     return "E7CAMPUSINDOOR";
     if (candidate.includes("E7CAMPUS"))           return "E7CAMPUS";
+    if (candidate.includes("E7AUDIENCEINDOOR"))   return "E7AUDIENCEINDOOR";
     if (candidate.includes("E7AUDIENCE"))         return "E7AUDIENCE";
     if (candidate === "E7" || candidate.startsWith("E7")) return "E7";
     if (candidate.includes("UKULTRA"))            return "UKULTRA";
@@ -1307,7 +1469,7 @@ export function resolveModelKey(device) {
     if (candidate === "UTR" || candidate.includes("UNIFITRAVELROUTER")) return "UTR";
     if (candidate.includes("UXGMAX") || candidate.includes("UXGB")) return "UXGMAX";
     if (candidate === "UXG" || candidate.includes("UXGLITE")) return "UXGL";
-    if (candidate.includes("UXGFIBER"))          return "UCGFIBER";
+    if (candidate.includes("UXGFIBER"))          return "UXGFIBER";
     if (candidate === "UDW" || candidate.includes("DREAMWALL")) return "UDW";
     if (candidate === "UXGPRO")                   return "UXGPRO";
     if (candidate.includes("UXGPRO"))             return "UXGPRO";
@@ -1535,7 +1697,7 @@ export function inferPortCountFromModel(device) {
 
   if (text.includes("UDMPROSE") || text.includes("UDMSE"))                           return 11;
   if (text.includes("UDMPROMAX") || text.includes("DREAMMACHINEPROMAX"))              return 11;
-  if (text.includes("UDMBEAST") || text.includes("DREAMMACHINEBEAST"))                return 11;
+  if (text.includes("UDMBEAST") || text.includes("DREAMMACHINEBEAST"))                return 14;
   if (text.includes("EFG") || text.includes("UDMENT") || text.includes("ENTERPRISEFORTRESSGATEWAY")) return 6;
   if (text.includes("DREAMMACHINESE") || text.includes("DREAMMACHINEPROSE"))         return 11;
   if (text.includes("UDMPRO"))                                                        return 11;

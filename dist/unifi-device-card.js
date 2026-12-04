@@ -1,4 +1,4 @@
-/* UniFi Device Card 1.0.5 */
+/* UniFi Device Card 1.0.6b1-dev */
 
 // src/model-registry.js
 function range(start, end) {
@@ -6,6 +6,16 @@ function range(start, end) {
 }
 function normalizeModelKey(value) {
   return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+function normalizeModelIdentifier(value) {
+  const identifier = String(value ?? "").trim().toUpperCase();
+  if (identifier === "U7-IW" || identifier === "U7 IW") return "UAPA6A5";
+  if (identifier === "U7-LR" || identifier === "U7 LR") return "G7LR";
+  return normalizeModelKey(identifier.replace(/\bU6\+$/, "U6PLUS"));
+}
+function opticalSlots(media, ports, keyPrefix = media === "sfp_plus" ? "sfp" : media) {
+  const label = { sfp: "SFP", sfp_plus: "SFP+", sfp28: "SFP28", qsfp28: "QSFP28" }[media];
+  return ports.map((port, index) => ({ key: `${keyPrefix}_${index + 1}`, label: `${label} ${port}`, port, media }));
 }
 function apModel(displayModel, options = {}) {
   return {
@@ -81,6 +91,22 @@ function applyPortsPerRowOverride(layout, portsPerRow) {
     frontStyle: frontStyleMap[portsPerRow] || `grid-${portsPerRow}`
   };
 }
+var ECS_24S_LAYOUT = {
+  kind: "switch",
+  frontStyle: "eight-grid",
+  theme: "silver",
+  rows: [range(1, 8), range(9, 16), range(17, 24)],
+  portCount: 30,
+  specialSlots: [...opticalSlots("sfp28", range(25, 28), "sfp"), ...opticalSlots("qsfp28", [29, 30])]
+};
+var ECS_48S_LAYOUT = {
+  kind: "switch",
+  frontStyle: "quad-row",
+  theme: "silver",
+  rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
+  portCount: 54,
+  specialSlots: [...opticalSlots("sfp28", range(49, 52), "sfp"), ...opticalSlots("qsfp28", [53, 54])]
+};
 var MODEL_REGISTRY = {
   // SmartPower devices use an outlet overview rather than a chassis rendering.
   UP6: {
@@ -187,6 +213,8 @@ var MODEL_REGISTRY = {
   G7LR: apModel("U7 LR"),
   UAPA6A5: apModel("U7 In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
   U7MESH: apModel("U7 Mesh", { frontStyle: "ap-mesh-column" }),
+  U7MESHWALL: apModel("U7 Mesh Wall", { frontStyle: "ap-u7-mesh-wall" }),
+  U7INDUSTRIAL: apModel("U7 Industrial", { frontStyle: "ap-outdoor-panel" }),
   U7LITE: apModel("U7 Lite"),
   U7OUTDOOR: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
   UKPW: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
@@ -198,7 +226,9 @@ var MODEL_REGISTRY = {
   E7: apModel("E7", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   U7ENTERPRISE: apModel("U7 Enterprise", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7CAMPUS: apModel("E7 Campus", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
+  E7CAMPUSINDOOR: apModel("E7 Campus Indoor", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7AUDIENCE: apModel("E7 Audience", { frontStyle: "ap-e7-audience", apEdgeGlow: true }),
+  E7AUDIENCEINDOOR: apModel("E7 Audience Indoor", { frontStyle: "ap-e7-audience", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   UKULTRA: apModel("UK Ultra", { frontStyle: "ap-outdoor-panel" }),
   UBB: apModel("UBB", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
   UBBXG: apModel("UBB XG", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
@@ -865,6 +895,57 @@ var MODEL_REGISTRY = {
   // ══════════════════════════════════════════════════════════════════════════
   // SWITCHES — Current high-density / campus families
   // ══════════════════════════════════════════════════════════════════════════
+  USWLRSWITCH8POE: {
+    kind: "switch",
+    frontStyle: "single-row",
+    rows: [range(1, 8)],
+    portCount: 10,
+    displayModel: "Long-Range Switch 8 PoE",
+    theme: "silver",
+    poePortRange: [1, 8],
+    specialSlots: [
+      { key: "uplink", label: "GbE RJ45 9", port: 9, media: "rj45" },
+      ...opticalSlots("sfp", [10])
+    ]
+  },
+  USWPRO8POE: {
+    kind: "switch",
+    frontStyle: "single-row",
+    rows: [range(1, 8)],
+    portCount: 10,
+    displayModel: "USW Pro 8 PoE",
+    theme: "silver",
+    poePortRange: [1, 8],
+    specialSlots: opticalSlots("sfp_plus", [9, 10])
+  },
+  USWPROXGAGGREGATION: {
+    kind: "switch",
+    frontStyle: "single-row",
+    rows: [],
+    portCount: 32,
+    displayModel: "USW Pro XG Aggregation",
+    theme: "silver",
+    specialSlots: opticalSlots("sfp28", range(1, 32))
+  },
+  EAVXG24POE: {
+    kind: "switch",
+    frontStyle: "eight-grid",
+    rows: [range(1, 8), range(9, 16), range(17, 24)],
+    portCount: 28,
+    displayModel: "Enterprise Audio/Video XG 24 PoE",
+    theme: "silver",
+    poePortRange: [1, 24],
+    specialSlots: opticalSlots("qsfp28", range(25, 28))
+  },
+  EAVFIBER: {
+    kind: "switch",
+    frontStyle: "single-row",
+    rows: [],
+    portCount: 22,
+    displayModel: "Enterprise Audio/Video Fiber",
+    theme: "silver",
+    specialSlots: [...opticalSlots("sfp_plus", range(1, 20)), ...opticalSlots("qsfp28", [21, 22])]
+  },
   USWPROXG8POE: {
     kind: "switch",
     frontStyle: "single-row",
@@ -978,21 +1059,20 @@ var MODEL_REGISTRY = {
     kind: "switch",
     frontStyle: "eight-grid",
     rows: [range(1, 8), range(9, 16), range(17, 24)],
-    portCount: 28,
+    portCount: 26,
     displayModel: "ECS 24 PoE",
     theme: "silver",
     poePortRange: [1, 24],
-    specialSlots: range(25, 28).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p }))
+    specialSlots: opticalSlots("sfp28", [25, 26], "sfp")
+  },
+  ECS24S: {
+    ...ECS_24S_LAYOUT,
+    displayModel: "ECS 24S"
   },
   ECS24SPOE: {
-    kind: "switch",
-    frontStyle: "eight-grid",
-    rows: [range(1, 8), range(9, 16), range(17, 24)],
-    portCount: 28,
+    ...ECS_24S_LAYOUT,
     displayModel: "ECS 24S PoE",
-    theme: "silver",
-    poePortRange: [1, 24],
-    specialSlots: range(25, 28).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p }))
+    poePortRange: [1, 24]
   },
   ECS48POE: {
     kind: "switch",
@@ -1002,29 +1082,39 @@ var MODEL_REGISTRY = {
     displayModel: "ECS 48 PoE",
     theme: "silver",
     poePortRange: [1, 48],
-    specialSlots: range(49, 52).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p }))
+    specialSlots: opticalSlots("sfp28", range(49, 52), "sfp")
+  },
+  ECS48S: {
+    ...ECS_48S_LAYOUT,
+    displayModel: "ECS 48S"
   },
   ECS48SPOE: {
-    kind: "switch",
-    frontStyle: "quad-row",
-    rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
-    portCount: 52,
+    ...ECS_48S_LAYOUT,
     displayModel: "ECS 48S PoE",
-    theme: "silver",
-    poePortRange: [1, 48],
-    specialSlots: range(49, 52).map((p, i) => ({ key: `sfp_${i + 1}`, label: `SFP+ ${i + 1}`, port: p }))
+    poePortRange: [1, 48]
   },
   ECSAGGREGATION: {
     kind: "switch",
     frontStyle: "single-row",
     rows: [],
-    portCount: 32,
+    portCount: 54,
     displayModel: "ECS Aggregation",
     theme: "silver",
     specialSlots: [
-      ...range(1, 28).map((p) => ({ key: `sfp_${p}`, label: `SFP+ ${p}`, port: p })),
-      ...range(29, 32).map((p, i) => ({ key: `sfp28_${i + 1}`, label: `25G ${i + 1}`, port: p }))
+      // Keep saved default-port keys bound to their original physical ports.
+      ...opticalSlots("sfp28", range(1, 28), "sfp"),
+      ...opticalSlots("sfp28", range(29, 48)),
+      ...opticalSlots("qsfp28", range(49, 54))
     ]
+  },
+  ECSCORE: {
+    kind: "switch",
+    frontStyle: "single-row",
+    rows: [],
+    portCount: 32,
+    displayModel: "Enterprise Campus Switch Core",
+    theme: "silver",
+    specialSlots: opticalSlots("qsfp28", range(1, 32))
   },
   // ══════════════════════════════════════════════════════════════════════════
   // GATEWAYS
@@ -1053,6 +1143,25 @@ var MODEL_REGISTRY = {
       { key: "sfp28_2", label: "25G 2", port: 6, media: "sfp28" }
     ]
   },
+  EFCORE: {
+    kind: "gateway",
+    frontStyle: "gateway-rack",
+    rows: [[...range(1, 8), 10]],
+    portCount: 18,
+    displayModel: "Enterprise Firewall Core",
+    theme: "silver",
+    specialSlots: [
+      { key: "wan", label: "10G RJ45 WAN", port: 9, media: "rj45" },
+      ...opticalSlots("sfp28", range(11, 14)).map(
+        (slot) => slot.port === 13 ? { ...slot, key: "wan2", label: "25G SFP28 WAN" } : slot
+      ),
+      // The controller reserves four API indices per QSFP28 cage for breakout.
+      ...opticalSlots("qsfp28", range(15, 18)).map((slot, index) => {
+        const apiPort = 15 + index * 4;
+        return slot.port === 17 ? { ...slot, key: "wan3", label: "100G QSFP28 WAN", apiPort } : { ...slot, apiPort };
+      })
+    ]
+  },
   UDMPROMAX: {
     kind: "gateway",
     frontStyle: "gateway-rack",
@@ -1069,14 +1178,14 @@ var MODEL_REGISTRY = {
   UDMBEAST: {
     kind: "gateway",
     frontStyle: "gateway-rack",
-    rows: [range(1, 8)],
-    portCount: 11,
+    rows: [[...range(1, 8), 10]],
+    portCount: 14,
     displayModel: "UDM Beast",
     theme: "silver",
     specialSlots: [
-      { key: "wan", label: "WAN", port: 9 },
-      { key: "sfp_1", label: "SFP+ 1", port: 10 },
-      { key: "sfp_2", label: "SFP+ 2", port: 11 }
+      { key: "wan", label: "10G WAN", port: 9, media: "rj45" },
+      ...opticalSlots("sfp_plus", [11, 12]),
+      ...opticalSlots("sfp28", [13, 14])
     ]
   },
   UCGULTRA: {
@@ -1260,6 +1369,34 @@ var MODEL_REGISTRY = {
     theme: "white",
     specialSlots: [{ key: "wan", label: "WAN", port: 5 }]
   },
+  UXGFIBER: {
+    kind: "gateway",
+    frontStyle: "gateway-single-row",
+    rows: [range(1, 4)],
+    portCount: 7,
+    displayModel: "Gateway Fiber",
+    theme: "white",
+    poePortRange: [4, 4],
+    specialSlots: [
+      { key: "wan", label: "10G RJ45 WAN", port: 5, media: "rj45" },
+      { key: "sfp_1", label: "SFP+ LAN", port: 6, media: "sfp_plus" },
+      { key: "sfp_2", label: "SFP+ WAN", port: 7, media: "sfp_plus" }
+    ]
+  },
+  UXGENTERPRISE: {
+    kind: "gateway",
+    frontStyle: "gateway-rack",
+    rows: [[2]],
+    portCount: 6,
+    displayModel: "Gateway Enterprise",
+    theme: "silver",
+    specialSlots: [
+      { key: "wan", label: "2.5G WAN", port: 1, media: "rj45" },
+      ...opticalSlots("sfp_plus", [3, 4]),
+      { key: "wan2", label: "25G WAN", port: 5, media: "sfp28" },
+      { key: "sfp28_2", label: "SFP28 6", port: 6, media: "sfp28" }
+    ]
+  },
   UTR: {
     kind: "gateway",
     frontStyle: "gateway-single-row",
@@ -1298,6 +1435,7 @@ var MODEL_REGISTRY = {
     portCount: 3,
     displayModel: "UniFi Security Gateway",
     theme: "white",
+    interfacePorts: { eth0: 1, eth1: 2, eth2: 3 },
     specialSlots: [
       { key: "wan", label: "WAN", port: 1 },
       { key: "wan2", label: "WAN2/LAN2", port: 3 }
@@ -1310,6 +1448,7 @@ var MODEL_REGISTRY = {
     portCount: 6,
     displayModel: "USG Pro 4",
     theme: "silver",
+    interfacePorts: { eth0: 3, eth1: 4, eth2: 1, eth3: 2 },
     specialSlots: [
       { key: "wan", label: "WAN 1", port: 1 },
       { key: "wan2", label: "WAN 2", port: 2 },
@@ -1342,10 +1481,53 @@ function getFakeDevices() {
     type: model.kind
   }));
 }
+var MODEL_ALIASES = {
+  UDMEA4B: "EFCORE",
+  ENTERPRISEFIREWALLCORE: "EFCORE",
+  UDMEA4C: "UDMBEAST",
+  UXGA6AA: "UXGFIBER",
+  GATEWAYFIBER: "UXGFIBER",
+  UXGENT: "UXGENTERPRISE",
+  GATEWAYENTERPRISE: "UXGENTERPRISE",
+  USWED99: "USWLRSWITCH8POE",
+  LONGRANGESWITCH8POE: "USWLRSWITCH8POE",
+  USLP8P: "USWPRO8POE",
+  PRO8POE: "USWPRO8POE",
+  SWITCHPRO8POE: "USWPRO8POE",
+  USWF001: "EAVXG24POE",
+  EAV24POE: "EAVXG24POE",
+  ENTERPRISEAUDIOVIDEOXG24POE: "EAVXG24POE",
+  SWITCHENTERPRISEAVXG24POE: "EAVXG24POE",
+  USWF002: "EAVFIBER",
+  EAVAGGREGATION: "EAVFIBER",
+  ENTERPRISEAUDIOVIDEOFIBER: "EAVFIBER",
+  SWITCHENTERPRISEAVFIBER: "EAVFIBER",
+  USWF003: "USWPROXGAGGREGATION",
+  PROXGAGGREGATION: "USWPROXGAGGREGATION",
+  SWITCHPROXGAGGREGATION: "USWPROXGAGGREGATION",
+  USWF005: "ECS24S",
+  ENTERPRISECAMPUS24S: "ECS24S",
+  SWITCHENTERPRISECAMPUS24S: "ECS24S",
+  USWF007: "ECS48S",
+  ENTERPRISECAMPUS48S: "ECS48S",
+  SWITCHENTERPRISECAMPUS48S: "ECS48S",
+  USWF07D: "ECSCORE",
+  ENTERPRISECAMPUSSWITCHCORE: "ECSCORE",
+  SWITCHENTERPRISECAMPUSCORE: "ECSCORE",
+  UAPA6AF: "E7AUDIENCEINDOOR",
+  UAPA6BC: "E7CAMPUSINDOOR",
+  UAPA6BE: "U7INDUSTRIAL",
+  UAPA6BF: "U7MESHWALL",
+  UAPA6B3: "G7LR",
+  U7LONGRANGE: "G7LR",
+  ACCESSPOINTU7LONGRANGE: "G7LR",
+  UAPL6: "U6PLUS"
+};
 function resolveModelKey(device) {
-  const modelId = normalizeModelKey(device?.model_id);
-  const candidates = [device?.model_id, device?.model, device?.hw_version, device?.name, device?.name_by_user].filter(Boolean).map(normalizeModelKey);
+  const modelId = normalizeModelIdentifier(device?.model_id);
+  const candidates = [device?.model_id, device?.model, device?.hw_version, device?.name, device?.name_by_user].filter(Boolean).map(normalizeModelIdentifier);
   if (modelId && MODEL_REGISTRY[modelId]) return modelId;
+  if (MODEL_ALIASES[modelId]) return MODEL_ALIASES[modelId];
   if (modelId.includes("UDM67A")) return "UDMPRO";
   const productCandidates = [device?.model, device?.hw_version].filter(Boolean).map(normalizeModelKey);
   const hasAmbiguousDreamMachineId = !modelId || modelId.includes("UDMA67A");
@@ -1357,6 +1539,7 @@ function resolveModelKey(device) {
   for (const candidate of candidates) {
     if (!candidate) continue;
     if (MODEL_REGISTRY[candidate]) return candidate;
+    if (MODEL_ALIASES[candidate]) return MODEL_ALIASES[candidate];
     if (candidate === "USPSTRIP" || candidate === "SMARTPOWERSTRIP") return "UP6";
     if (["USPPDUPRO", "SMARTPOWERPDUPRO", "POWERDISTRIBUTIONPRO"].includes(candidate)) return "USPPDUP";
     if (candidate.includes("UDMPROSE")) return "UDMPROSE";
@@ -1428,7 +1611,9 @@ function resolveModelKey(device) {
     if (candidate.includes("G7LR")) return "G7LR";
     if (candidate.includes("U7LR")) return "U7LR";
     if (candidate.includes("U7MSH")) return "U7MSH";
+    if (candidate.includes("U7MESHWALL")) return "U7MESHWALL";
     if (candidate.includes("U7MESH")) return "U7MESH";
+    if (candidate.includes("U7INDUSTRIAL")) return "U7INDUSTRIAL";
     if (candidate.includes("U7LITE")) return "U7LITE";
     if (candidate.includes("U7ULTRA")) return "U7LITE";
     if (candidate.includes("U7UKU")) return "UKULTRA";
@@ -1448,7 +1633,9 @@ function resolveModelKey(device) {
     if (candidate.includes("UKPW")) return "UKPW";
     if (candidate.includes("UWBXG")) return "UWBXG";
     if (candidate.includes("UAPA6B1")) return "E7CAMPUS";
+    if (candidate.includes("E7CAMPUSINDOOR")) return "E7CAMPUSINDOOR";
     if (candidate.includes("E7CAMPUS")) return "E7CAMPUS";
+    if (candidate.includes("E7AUDIENCEINDOOR")) return "E7AUDIENCEINDOOR";
     if (candidate.includes("E7AUDIENCE")) return "E7AUDIENCE";
     if (candidate === "E7" || candidate.startsWith("E7")) return "E7";
     if (candidate.includes("UKULTRA")) return "UKULTRA";
@@ -1485,7 +1672,7 @@ function resolveModelKey(device) {
     if (candidate === "UTR" || candidate.includes("UNIFITRAVELROUTER")) return "UTR";
     if (candidate.includes("UXGMAX") || candidate.includes("UXGB")) return "UXGMAX";
     if (candidate === "UXG" || candidate.includes("UXGLITE")) return "UXGL";
-    if (candidate.includes("UXGFIBER")) return "UCGFIBER";
+    if (candidate.includes("UXGFIBER")) return "UXGFIBER";
     if (candidate === "UDW" || candidate.includes("DREAMWALL")) return "UDW";
     if (candidate === "UXGPRO") return "UXGPRO";
     if (candidate.includes("UXGPRO")) return "UXGPRO";
@@ -1689,7 +1876,7 @@ function inferPortCountFromModel(device) {
   if ([device?.model_id, device?.model, device?.hw_version].map(normalizeModelKey).some((value) => EXPRESS_7_MODEL_IDS.has(value) || value.includes("UNIFIEXPRESS7"))) return 2;
   if (text.includes("UDMPROSE") || text.includes("UDMSE")) return 11;
   if (text.includes("UDMPROMAX") || text.includes("DREAMMACHINEPROMAX")) return 11;
-  if (text.includes("UDMBEAST") || text.includes("DREAMMACHINEBEAST")) return 11;
+  if (text.includes("UDMBEAST") || text.includes("DREAMMACHINEBEAST")) return 14;
   if (text.includes("EFG") || text.includes("UDMENT") || text.includes("ENTERPRISEFORTRESSGATEWAY")) return 6;
   if (text.includes("DREAMMACHINESE") || text.includes("DREAMMACHINEPROSE")) return 11;
   if (text.includes("UDMPRO")) return 11;
@@ -1962,14 +2149,15 @@ var DEVICE_FEATURE_PREFIXES = {
 function parseUnifiPortUniqueId(uniqueId) {
   const raw = String(uniqueId ?? "").trim().toLowerCase();
   if (!raw) return null;
-  const match = raw.match(/^([a-z0-9_]+)-([0-9a-f:]{17}|[0-9a-f]{12})_(\d+)$/i);
+  const match = raw.match(/^([a-z0-9_]+)-([0-9a-f:]{17}|[0-9a-f]{12})_(\d+|[a-z][a-z0-9.-]*)$/i);
   if (!match) return null;
-  const [, prefix, macRaw, portRaw] = match;
+  const [, prefix, macRaw, portKey] = match;
   const feature = PORT_FEATURE_PREFIXES[prefix] || null;
   const mac = normalizeMac(macRaw);
-  const port = Number.parseInt(portRaw, 10);
-  if (!feature || !mac || !Number.isInteger(port)) return null;
-  return { feature, mac, port };
+  if (!feature || !mac) return null;
+  if (/^[a-z]/i.test(portKey)) return { feature, mac, port: null, interfaceName: portKey };
+  const port = Number.parseInt(portKey, 10);
+  return Number.isInteger(port) ? { feature, mac, port } : null;
 }
 function parseUnifiDeviceUniqueId(uniqueId) {
   const raw = String(uniqueId ?? "").trim().toLowerCase();
@@ -2272,7 +2460,7 @@ function hasUbiquitiManufacturer(device) {
 function normalizeModelStr(value) {
   return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
-var INDEXED_PORT_ID_RE = /(?:^|[_-])(?:port|lan|eth|ethernet)[_-]?(\d+)(?:[_-]|$)|(?:^|[_-])sfp(?:28)?[_-]?(\d+)(?:[_-]|$)/i;
+var INDEXED_PORT_ID_RE = /(?:^|[_-])(?:port|lan|eth|ethernet)[_-]?(\d+)(?:[_-]|$)|(?:^|[_-])q?sfp(?:28)?[_-]?(\d+)(?:[_-]|$)/i;
 function findIndexedPortIdMatch(value) {
   const match = String(value || "").match(INDEXED_PORT_ID_RE);
   if (!match) return null;
@@ -2292,8 +2480,9 @@ function isVirtualControllerDevice(device) {
   return combined.includes("network application") || combined.includes("unifi os") || combined.includes("controller");
 }
 function hasInfrastructureEntitySignals(entities = []) {
-  const hasPortEntities = entities.some((e) => hasIndexedPortId(e?.entity_id));
-  if (hasPortEntities) return true;
+  if (entities.some(
+    (entity) => hasIndexedPortId(entity.entity_id) || parseUnifiPortUniqueId(entity.unique_id) || parseUnifiOutletUniqueId(entity.unique_id)
+  )) return true;
   const hasRebootControl = entities.some((e) => {
     const id = lower(e?.entity_id);
     if (!id.startsWith("button.")) return false;
@@ -2339,10 +2528,12 @@ function getDeviceOutletEntities(entities, identity = null) {
     };
     if (control) {
       outlet.entity_id = entity.entity_id;
-      outlet.label = normalize(entity.original_name || entity.name) || outlet.label;
+      outlet.label = normalize(entity.child_device_name || entity.original_name || entity.name) || outlet.label;
     } else {
       outlet.power_entity = entity.entity_id;
-      if (!outlet.entity_id) outlet.label = normalize(entity.translation_placeholders?.outlet_name) || outlet.label;
+      if (!outlet.entity_id) {
+        outlet.label = normalize(entity.child_device_name || entity.translation_placeholders?.outlet_name) || outlet.label;
+      }
     }
     outlets.set(parsed.outlet, outlet);
   }
@@ -2394,6 +2585,38 @@ function flattenEntitiesByDevice(map) {
   if (!map || typeof map.values !== "function") return [];
   return Array.from(map.values()).flat();
 }
+function groupEntitiesByDevice(entities) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const entity of entities) {
+    if (!entity.device_id) continue;
+    if (!grouped.has(entity.device_id)) grouped.set(entity.device_id, []);
+    grouped.get(entity.device_id).push(entity);
+  }
+  return grouped;
+}
+function isUnifiPortOrOutletDevice(device) {
+  return !!device?.parent_device_id && (device.identifiers || []).some(
+    ([domain, identifier]) => domain === "unifi" && (parseUnifiPortUniqueId(identifier)?.feature === "port_control" || parseUnifiOutletUniqueId(identifier)?.feature === "outlet_control")
+  );
+}
+function groupUnifiChildrenByParent(devices) {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const device of devices) {
+    if (!isUnifiPortOrOutletDevice(device)) continue;
+    if (!grouped.has(device.parent_device_id)) grouped.set(device.parent_device_id, []);
+    grouped.get(device.parent_device_id).push(device);
+  }
+  return grouped;
+}
+function getDeviceEntities(deviceId, entitiesByDevice, childrenByParent) {
+  const direct = entitiesByDevice.get(deviceId) || [];
+  const children = childrenByParent.get(deviceId);
+  if (!children) return direct;
+  return [
+    ...direct,
+    ...children.flatMap((child) => (entitiesByDevice.get(child.id) || []).filter((entity) => entity.platform === "unifi").map((entity) => ({ ...entity, child_device_name: child.name })))
+  ];
+}
 async function getAllData(hass) {
   const now = Date.now();
   const cached = _registryCache.get(hass);
@@ -2415,26 +2638,11 @@ async function getAllData(hass) {
     ]);
     const allEntities = rawEntities || [];
     const entities = allEntities.filter((e) => !e.disabled_by && !e.hidden_by);
-    const entitiesByDevice = /* @__PURE__ */ new Map();
-    for (const entity of entities) {
-      if (!entity.device_id) continue;
-      if (!entitiesByDevice.has(entity.device_id)) {
-        entitiesByDevice.set(entity.device_id, []);
-      }
-      entitiesByDevice.get(entity.device_id).push(entity);
-    }
-    const allEntitiesByDevice = /* @__PURE__ */ new Map();
-    for (const entity of allEntities) {
-      if (!entity.device_id) continue;
-      if (!allEntitiesByDevice.has(entity.device_id)) {
-        allEntitiesByDevice.set(entity.device_id, []);
-      }
-      allEntitiesByDevice.get(entity.device_id).push(entity);
-    }
     const data = {
       devices: devices || [],
-      entitiesByDevice,
-      allEntitiesByDevice,
+      entitiesByDevice: groupEntitiesByDevice(entities),
+      allEntitiesByDevice: groupEntitiesByDevice(allEntities),
+      childrenByParent: groupUnifiChildrenByParent(devices || []),
       configEntries: configEntries || []
     };
     if ((data.devices?.length || 0) > 0 || entities.length > 0) {
@@ -3048,11 +3256,11 @@ function getDeviceRebootEntity(entities) {
 }
 async function getUnifiDevices(hass, cardConfig = null) {
   if (cardConfig?.fake_device === true) return getFakeDevices();
-  const { devices, entitiesByDevice, allEntitiesByDevice, configEntries } = await getAllData(hass);
+  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
   const results = [];
   for (const device of devices || []) {
-    const entities = allEntitiesByDevice?.get(device.id) || entitiesByDevice.get(device.id) || [];
+    const entities = getDeviceEntities(device.id, allEntitiesByDevice, childrenByParent);
     if (!isUnifiDevice(device, unifiEntryIds, entities)) continue;
     const identity = buildNormalizedDeviceIdentity(device);
     const capabilities = buildDeviceCapabilities(entities, identity);
@@ -3070,7 +3278,19 @@ async function getUnifiDevices(hass, cardConfig = null) {
     (a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base" })
   );
 }
+var PORT_WARNING_TYPES = {
+  port_control: "port_switch",
+  poe_control: "poe_switch",
+  poe_power: "poe_power",
+  link_speed: "link_speed",
+  port_rx: "rx_tx",
+  port_tx: "rx_tx",
+  power_cycle: "power_cycle"
+};
 function classifyRelevantEntityType(entity) {
+  if (parseUnifiOutletUniqueId(entity.unique_id)) return null;
+  const port = parseUnifiPortUniqueId(entity.unique_id);
+  if (port) return PORT_WARNING_TYPES[port.feature];
   const headerTelemetryType = classifyHeaderTelemetryWarningType(entity);
   if (headerTelemetryType) return headerTelemetryType;
   const id = lower(entity.entity_id);
@@ -3113,7 +3333,11 @@ async function getRelevantEntityWarningsForDevice(hass, deviceId) {
   ]);
   const device = (devices || []).find((d) => d.id === deviceId);
   if (!device) return null;
-  const allForDevice = (allEntities || []).filter((e) => e.device_id === deviceId);
+  const allForDevice = getDeviceEntities(
+    deviceId,
+    groupEntitiesByDevice(allEntities || []),
+    groupUnifiChildrenByParent(devices)
+  );
   const disabled = {
     port_switch: [],
     poe_switch: [],
@@ -3151,16 +3375,18 @@ async function getRelevantEntityWarningsForDevice(hass, deviceId) {
   if (disabledCount === 0 && hiddenCount === 0) return null;
   return { disabled, hidden, disabledCount, hiddenCount };
 }
-function extractPortNumber(entity) {
+function extractPortNumber(entity, interfacePorts) {
   const parsedUid = parseUnifiPortUniqueId(entity?.unique_id);
   if (parsedUid?.port) return parsedUid.port;
+  const interfacePort = interfacePorts?.[parsedUid?.interfaceName];
+  if (Number.isInteger(interfacePort)) return interfacePort;
   const uid = normalize(entity.unique_id);
   const uidMatch = findIndexedPortIdMatch(uid) || uid.match(/-(\d+)-[a-z]/i);
   if (uidMatch) return parseInt(uidMatch[1], 10);
   const eid = lower(entity.entity_id);
   const eidMatch = findIndexedPortIdMatch(eid);
   if (eidMatch) return parseInt(eidMatch[1], 10);
-  const originalNameMatch = (entity.original_name || "").match(/\bport\s+(\d+)\b/i);
+  const originalNameMatch = (entity.child_device_name || entity.original_name || "").match(/\bport\s+(\d+)\b/i);
   if (originalNameMatch) return parseInt(originalNameMatch[1], 10);
   const nameMatch = (entity.name || "").match(/\bport\s+(\d+)\b/i);
   if (nameMatch) return parseInt(nameMatch[1], 10);
@@ -3273,6 +3499,9 @@ function detectSpecialPortKey(entity) {
   if (id.includes("_wan_") || id.endsWith("_wan") || tk.includes("wan")) {
     return { key: "wan", label: "WAN" };
   }
+  const qsfpMatch = id.match(/_qsfp(?:28)?[_+]?(\d+)[_-]/) || tk.match(/qsfp(?:28)?[_+]?(\d+)/);
+  if (qsfpMatch) return { key: `qsfp28_${qsfpMatch[1]}`, label: `QSFP28 ${qsfpMatch[1]}` };
+  if (id.includes("_qsfp") || tk.includes("qsfp")) return { key: "qsfp28_1", label: "QSFP28" };
   const sfp28Match = id.match(/_sfp28[_+]?(\d+)[_-]/) || tk.match(/sfp28[_+]?(\d+)/);
   if (sfp28Match) return { key: `sfp28_${sfp28Match[1]}`, label: `SFP28 ${sfp28Match[1]}` };
   if (id.includes("_sfp28") || tk.includes("sfp28")) return { key: "sfp28_1", label: "SFP28" };
@@ -3310,6 +3539,8 @@ function ensureSpecialPort(map, key, label) {
   return map.get(key);
 }
 function extractPortLabel(entity) {
+  const childName = normalize(entity.child_device_name);
+  if (childName) return /^port \d+$/i.test(childName) ? null : childName;
   const isLabelSource = entity.entity_id?.startsWith("button.") && lower(entity.entity_id).includes("power_cycle") || entity.entity_id?.startsWith("sensor.") && lower(entity.entity_id).includes("_link_speed") || entity.entity_id?.startsWith("sensor.") && lower(entity.entity_id).includes("_poe_power");
   if (!isLabelSource) return null;
   const translatedPortName = normalize(entity.translation_placeholders?.port_name || "");
@@ -3369,10 +3600,11 @@ function extractPortLabel(entity) {
   }
   return stripped;
 }
-function discoverPorts(entities) {
+function discoverPorts(entities, interfacePorts) {
   const ports = /* @__PURE__ */ new Map();
   for (const entity of entities || []) {
-    const port = extractPortNumber(entity);
+    if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
+    const port = extractPortNumber(entity, interfacePorts);
     if (!port) continue;
     const row = ensurePort(ports, port);
     row.raw_entities.push(entity.entity_id);
@@ -3385,10 +3617,11 @@ function discoverPorts(entities) {
   }
   return Array.from(ports.values()).sort((a, b) => a.port - b.port);
 }
-function discoverSpecialPorts(entities) {
+function discoverSpecialPorts(entities, interfacePorts) {
   const specials = /* @__PURE__ */ new Map();
   for (const entity of entities || []) {
-    if (extractPortNumber(entity)) continue;
+    if (parseUnifiOutletUniqueId(entity.unique_id)) continue;
+    if (extractPortNumber(entity, interfacePorts)) continue;
     const special = detectSpecialPortKey(entity);
     if (!special) continue;
     const row = ensureSpecialPort(specials, special.key, special.label);
@@ -3420,6 +3653,9 @@ function mergePortsWithLayout(layout, discoveredPorts) {
   const specialPortNumbers = new Set(
     (layout?.specialSlots || []).map((s) => s.port).filter((p) => p != null)
   );
+  const specialApiPortNumbers = new Set(
+    (layout?.specialSlots || []).map((s) => s.apiPort ?? s.port)
+  );
   const merged = [];
   const hasDeclaredPoeRange = hasKnownPoeRange(layout);
   for (const portNumber of layoutPorts) {
@@ -3445,7 +3681,7 @@ function mergePortsWithLayout(layout, discoveredPorts) {
     merged.push(hasDeclaredPoeRange && !hasPoe ? stripPoeEntities(port) : port);
   }
   for (const port of discoveredPorts) {
-    if (!layout?.preserveDeclaredRows && !layoutPorts.includes(port.port) && !specialPortNumbers.has(port.port)) {
+    if (!layout?.preserveDeclaredRows && !layoutPorts.includes(port.port) && !specialPortNumbers.has(port.port) && !specialApiPortNumbers.has(port.port)) {
       merged.push(port);
     }
   }
@@ -3721,7 +3957,7 @@ var PORT_TRANSLATION_KEYS = /* @__PURE__ */ new Set([
 ]);
 function filterPortsByLayout(discoveredPorts, layout) {
   const layoutRows = (layout?.rows || []).flat();
-  const specialPorts = (layout?.specialSlots || []).map((slot) => slot?.port).filter((port) => Number.isInteger(port));
+  const specialPorts = (layout?.specialSlots || []).map((slot) => slot?.apiPort ?? slot?.port).filter((port) => Number.isInteger(port));
   const allowed = /* @__PURE__ */ new Set([...layoutRows, ...specialPorts]);
   if (!allowed.size) return discoveredPorts;
   return discoveredPorts.filter((port) => allowed.has(port.port));
@@ -3794,19 +4030,19 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
       fake_device: true
     };
   }
-  const { devices, entitiesByDevice, allEntitiesByDevice, configEntries } = await getAllData(hass);
+  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
   const device = devices.find((d) => d.id === deviceId);
   if (!device) return null;
-  const allEntities = allEntitiesByDevice?.get(deviceId) || entitiesByDevice.get(deviceId) || [];
-  let entities = entitiesByDevice.get(deviceId) || [];
+  const allEntities = getDeviceEntities(deviceId, allEntitiesByDevice, childrenByParent);
   if (!isUnifiDevice(device, unifiEntryIds, allEntities)) return null;
   const identity = buildNormalizedDeviceIdentity(device);
   const capabilities = buildDeviceCapabilities(allEntities, identity);
   const type = classifyDeviceType(identity, capabilities, allEntities, device);
   if (!["switch", "gateway", "access_point", "ups", "power_distribution"].includes(type)) return null;
+  let entities = allEntities.filter((entity) => !entity.disabled_by && !entity.hidden_by);
   const needsUID = entities.filter(
-    (e) => !e.unique_id && e.translation_key && PORT_TRANSLATION_KEYS.has(e.translation_key) && (!hasIndexedPortId(e.entity_id) || /(?:^|[_-])sfp[_+]?\d+(?:[_-]|$)/i.test(lower(e.entity_id))) && !/\bport\s+\d+\b/i.test(e.original_name || "")
+    (e) => !e.unique_id && e.translation_key && PORT_TRANSLATION_KEYS.has(e.translation_key) && (!hasIndexedPortId(e.entity_id) || /(?:^|[_-])q?sfp[_+]?\d+(?:[_-]|$)/i.test(lower(e.entity_id))) && !/\bport\s+\d+\b/i.test(e.original_name || "")
   );
   if (needsUID.length > 0) {
     const details = await Promise.all(
@@ -3827,7 +4063,8 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
       );
     }
   }
-  const discoveredPortsRaw = discoverPorts(entities);
+  const interfacePorts = MODEL_REGISTRY[resolveModelKey(device)]?.interfacePorts;
+  const discoveredPortsRaw = discoverPorts(entities, interfacePorts);
   let layout = getDeviceLayout(device, discoveredPortsRaw);
   const configuredPortsPerRow = Number.parseInt(cardConfig?.ports_per_row, 10);
   const hasConfiguredPortsPerRow = Number.isFinite(configuredPortsPerRow) && configuredPortsPerRow > 0;
@@ -3836,35 +4073,37 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
   } else if (type === "switch" && !(layout?.rows?.length > 1)) {
     layout = applyPortsPerRowOverride(layout, 8);
   }
-  if (layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) {
-    const discoveredPortNumbers = discoveredPortsRaw.map((port) => port?.port).filter((port) => Number.isInteger(port) && port > 0).sort((a, b) => a - b);
+  const hasMappedPorts = layout?.specialSlots?.some((slot) => slot.apiPort != null);
+  if ((layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) && (!hasMappedPorts || hasConfiguredPortsPerRow)) {
+    const portNumbers = hasMappedPorts ? layout.rows.flat() : discoveredPortsRaw.map((port) => port.port);
     const minimumPorts = layout?.supportsApPortPanel ? 2 : 1;
-    if (discoveredPortNumbers.length >= minimumPorts) {
-      const portsPerRow = hasConfiguredPortsPerRow ? configuredPortsPerRow : discoveredPortNumbers.length;
+    if (portNumbers.length >= minimumPorts) {
+      const portsPerRow = hasConfiguredPortsPerRow ? configuredPortsPerRow : portNumbers.length;
       const rows = [];
-      for (let i = 0; i < discoveredPortNumbers.length; i += portsPerRow) {
-        rows.push(discoveredPortNumbers.slice(i, i + portsPerRow));
+      for (let i = 0; i < portNumbers.length; i += portsPerRow) {
+        rows.push(portNumbers.slice(i, i + portsPerRow));
       }
       layout = {
         ...layout,
         rows,
-        portCount: Math.max(...discoveredPortNumbers)
+        portCount: hasMappedPorts ? layout.portCount : Math.max(...portNumbers)
       };
     }
   }
   const numberedPorts = filterPortsByLayout(discoveredPortsRaw, layout);
-  const specialPorts = discoverSpecialPorts(entities);
-  const telemetryEntities = allEntities.filter((entity) => !entity?.disabled_by);
-  const telemetry = getDeviceTelemetry(telemetryEntities.length > 0 ? telemetryEntities : entities, hass);
-  const deviceStats = getDeviceStatEntities(entities);
-  const apUplink = type === "access_point" ? resolveAccessPointUplink(hass, entities, devices) : null;
+  const specialPorts = discoverSpecialPorts(entities, interfacePorts);
+  const directEntities = entitiesByDevice.get(deviceId) || [];
+  const telemetryEntities = (allEntitiesByDevice.get(deviceId) || []).filter((entity) => !entity.disabled_by);
+  const telemetry = getDeviceTelemetry(telemetryEntities, hass);
+  const deviceStats = getDeviceStatEntities(directEntities);
+  const apUplink = type === "access_point" ? resolveAccessPointUplink(hass, directEntities, devices) : null;
   return {
     device,
     identity,
     capabilities,
     entities,
     all_entities: allEntities,
-    telemetry_entities: telemetryEntities.length > 0 ? telemetryEntities : entities,
+    telemetry_entities: telemetryEntities,
     type,
     layout,
     specialPorts,
@@ -3872,12 +4111,12 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     model: normalize(device.model),
     manufacturer: normalize(device.manufacturer),
     firmware: extractFirmware(device),
-    online_entity: getDeviceOnlineEntity(entities),
+    online_entity: getDeviceOnlineEntity(directEntities),
     ...deviceStats,
     ap_uplink: apUplink,
-    reboot_entity: getDeviceRebootEntity(entities),
+    reboot_entity: getDeviceRebootEntity(directEntities),
     ...telemetry,
-    outlet_entities: getDeviceOutletEntities(telemetryEntities, identity),
+    outlet_entities: getDeviceOutletEntities(allEntities, identity),
     numberedPorts
   };
 }
@@ -4041,21 +4280,21 @@ function portObservedClientCount(hass, port) {
   }
   return bestCount;
 }
-function explicitPortMedia(port) {
+function getExplicitPortMedia(port) {
   const media = lower(port?.media || port?.media_type || "");
-  if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(media)) return media;
+  if (["rj45", "sfp", "sfp_plus", "sfp28", "qsfp28"].includes(media)) return media;
   return null;
 }
 function isSfpSpecialPort(port) {
   if (port?.kind !== "special") return false;
-  const media = explicitPortMedia(port);
+  const media = getExplicitPortMedia(port);
   if (media === "rj45") return false;
   if (media) return media !== "rj45";
   const key = lower(port?.physical_key || port?.key || "");
-  return key.startsWith("sfp_") || key.startsWith("sfp28_");
+  return key.startsWith("sfp_") || key.startsWith("sfp28_") || key.startsWith("qsfp28_");
 }
 function isSfpLikePort(port) {
-  const media = explicitPortMedia(port);
+  const media = getExplicitPortMedia(port);
   if (media === "rj45") return false;
   if (media) return media !== "rj45";
   if (isSfpSpecialPort(port)) return true;
@@ -6571,7 +6810,8 @@ function getUpsEntityDiagnostics(context, hass, showTelemetry = true) {
   if (!outlets.size) check("ups_outlets", []);
   for (const [index, group] of Array.from(outlets).sort(([a], [b]) => a - b)) {
     const control = group.control[0];
-    const label = control?.original_name || group.power[0]?.translation_placeholders?.outlet_name || control?.name || `Outlet ${index}`;
+    const power = group.power[0];
+    const label = control?.child_device_name || power?.child_device_name || control?.original_name || power?.translation_placeholders?.outlet_name || control?.name || `Outlet ${index}`;
     check("ups_outlet_control", group.control, label);
     if (context.type === "ups" || group.power.length) check("ups_outlet_power", group.power, label);
   }
@@ -8237,7 +8477,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "1.0.5";
+var VERSION = "1.0.6b1-dev";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -9024,7 +9264,7 @@ var UnifiDeviceCard = class extends HTMLElement {
     const numberedRaw = mergePortsWithLayout(ctx?.layout, discovered);
     const specialsRaw = mergeSpecialsWithLayout(
       ctx?.layout,
-      ctx?.type === "gateway" ? discoverSpecialPorts(ctx?.entities || []) : [],
+      ctx?.type === "gateway" ? discoverSpecialPorts(ctx.entities, ctx.layout?.interfacePorts) : [],
       discovered
     );
     this._applyManualPortSensorOverrides(numberedRaw, specialsRaw);
@@ -9798,18 +10038,19 @@ var UnifiDeviceCard = class extends HTMLElement {
     return poe.active ? "orange" : "off";
   }
   _portMediaType(slot) {
-    const explicitMedia = String(slot?.media || slot?.media_type || "").toLowerCase();
-    if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(explicitMedia)) return explicitMedia;
+    const explicitMedia = getExplicitPortMedia(slot);
+    if (explicitMedia) return explicitMedia;
     const label = String(slot?.label || "").toLowerCase();
     const key = String(slot?.key || "").toLowerCase();
     const physicalKey = String(slot?.physical_key || "").toLowerCase();
     const rawEntities = Array.isArray(slot?.raw_entities) ? slot.raw_entities.map((entityId) => String(entityId || "").toLowerCase()) : [];
     const layoutSlot = Number.isInteger(slot?.port) ? (this._ctx?.layout?.specialSlots || []).find((s) => s.port === slot.port) : null;
-    const layoutMedia = String(layoutSlot?.media || layoutSlot?.media_type || "").toLowerCase();
-    if (["rj45", "sfp", "sfp_plus", "sfp28"].includes(layoutMedia)) return layoutMedia;
+    const layoutMedia = getExplicitPortMedia(layoutSlot);
+    if (layoutMedia) return layoutMedia;
     const layoutKey = String(layoutSlot?.key || "").toLowerCase();
     const layoutLabel = String(layoutSlot?.label || "").toLowerCase();
     const allHints = [label, key, physicalKey, layoutKey, layoutLabel, ...rawEntities].join(" ");
+    if (allHints.includes("qsfp")) return "qsfp28";
     if (allHints.includes("sfp28") || allHints.includes("25g")) return "sfp28";
     if (allHints.includes("sfp+") || allHints.includes("sfpplus") || allHints.includes("sfp_plus")) {
       return "sfp_plus";
@@ -9822,7 +10063,7 @@ var UnifiDeviceCard = class extends HTMLElement {
   }
   _isWanLike(slot) {
     const key = String(slot?.key || "").toLowerCase();
-    return key === "wan" || key === "wan2";
+    return key === "wan" || key === "wan2" || key === "wan3";
   }
   _renderContacts() {
     return `
@@ -10687,6 +10928,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       .frontpanel.ap-mesh-pro,
       .frontpanel.ap-outdoor-panel,
       .frontpanel.ap-extender,
+      .frontpanel.ap-u7-mesh-wall,
       .frontpanel.ap-sector,
       .frontpanel.ap-bridge,
       .frontpanel.ap-device-bridge,
@@ -10757,6 +10999,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       .ap-layout.compact .frontpanel.ap-mesh-pro,
       .ap-layout.compact .frontpanel.ap-outdoor-panel,
       .ap-layout.compact .frontpanel.ap-extender,
+      .ap-layout.compact .frontpanel.ap-u7-mesh-wall,
       .ap-layout.compact .frontpanel.ap-sector,
       .ap-layout.compact .frontpanel.ap-bridge,
       .ap-layout.compact .frontpanel.ap-device-bridge,
@@ -11271,6 +11514,11 @@ var UnifiDeviceCard = class extends HTMLElement {
       .ap-outdoor-panel-device { width: calc(164px * var(--udc-ap-scale)); aspect-ratio: .68 / 1; border-radius: calc(25px * var(--udc-ap-scale)); }
       .ap-extender-device { width: calc(130px * var(--udc-ap-scale)); aspect-ratio: .62 / 1; border-radius: calc(28px * var(--udc-ap-scale)); }
       .ap-extender-device::after { content: ""; position: absolute; left: 50%; bottom: 5%; width: 27%; height: 7%; transform: translateX(-50%); border-radius: 2px; background: #d8dcdf; }
+      .ap-u7-mesh-wall-device {
+        width: calc(132px * var(--udc-ap-scale));
+        aspect-ratio: 112 / 170;
+        border-radius: 21% / 14%;
+      }
       .ap-sector-device { width: calc(180px * var(--udc-ap-scale)); aspect-ratio: .78 / 1; border-radius: 50% 50% 14% 14% / 18% 18% 8% 8%; }
       .ap-sector-device::before { content: ""; position: absolute; inset: 7% 8% 12%; border: 1px solid rgba(165,174,181,.24); border-radius: inherit; }
       .ap-bridge-device { width: calc(176px * var(--udc-ap-scale)); aspect-ratio: 1 / 1; border-radius: 50%; }
@@ -11817,6 +12065,9 @@ var UnifiDeviceCard = class extends HTMLElement {
         z-index: 0;
       }
 
+      .media-qsfp28 .port-sfp { width: var(--udc-port-size); }
+      .media-qsfp28 .sfp-top-led { width: 20px; }
+
       .sfp-frame {
         position: absolute;
         inset: 0;
@@ -12215,6 +12466,7 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
         "ap-mesh-pro",
         "ap-outdoor-panel",
         "ap-extender",
+        "ap-u7-mesh-wall",
         "ap-sector",
         "ap-bridge",
         "ap-device-bridge",
@@ -12563,6 +12815,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   const devices = hass?.devices || hass?.deviceRegistry || hass?.device_registry;
   if (!devices) return deviceId;
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }
 function getUnifiDeviceCardEntitySuggestion(hass, entityId) {
