@@ -7,6 +7,7 @@
 - Recognize the Cloud Gateway Fiber when Home Assistant reports `UDMA6A8` or `UCGF` and show its product name and seven-port layout (#334).
 - Recognize additional UniFi gateway, access point, bridge, and regional UPS hardware codes and apply their correct device types and layouts.
 - Restore the SFP+ WAN slot on the Dream Router 5G Max, the RJ45 ports on the USW Industrial, and the optical port types and PoE ranges on Gen1 US-24 and US-48 switches.
+- Expose dynamic LAN port details in the UPS card editor so the management port and outlets can be configured independently.
 
 ### ✨ Hints
 

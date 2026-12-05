@@ -200,7 +200,7 @@ confirm_outlet_off: true
 
 Select an outlet, then use its separate on/off button. Labels prefer the Console names supplied by the integration. Real cards show only registered outlets; model/preview outlet counts do not create controllable outlets. A missing or unavailable relay cannot be controlled, while metering-only outlets can still show power.
 
-`dynamic_outlet_details` controls outlet selection independently of RJ45 details. When unset, it inherits `dynamic_port_details` for compatibility. In the example, UPS RJ45 details remain visible until an outlet is selected and return when it is deselected. Set both dynamic options to `true` to initially collapse both kinds of details.
+Use **Dynamic port details (LAN)** and **Dynamic outlet details** in the UPS editor to control the two selections independently. In YAML, `dynamic_outlet_details` inherits `dynamic_port_details` when omitted. In the example, UPS RJ45 details remain visible until an outlet is selected and return when it is deselected. Set both dynamic options to `true` to initially collapse both kinds of details.
 
 To start with a specific outlet selected, use:
 

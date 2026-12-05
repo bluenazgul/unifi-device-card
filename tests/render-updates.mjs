@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseHTML } from "linkedom";
+import { getFakeDevices } from "../src/model-registry.js";
 
 // Use a DOM implementation so identity, text updates and retained event
 // listeners are checked, rather than only comparing generated HTML strings.
@@ -35,6 +36,7 @@ globalThis.HTMLElement = class extends window.HTMLElement {
 };
 await import("../src/unifi-device-card.js");
 const Card = elements.get("unifi-device-card");
+const Editor = elements.get("unifi-device-card-editor");
 const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
@@ -130,6 +132,60 @@ function portLinkStatus(card) {
     .find((item) => item.querySelector(".detail-label")?.textContent === "Link Status")
     ?.querySelector(".detail-value");
 }
+
+test("UPS editor independently controls the management LAN and outlet details", async () => {
+  const hass = { language: "en", states: {} };
+  for (const { id } of getFakeDevices().filter(({ type }) => type === "ups")) {
+    const config = { device_id: id, fake_device: true, dynamic_outlet_details: true };
+    const card = new Card();
+    card._hass = hass;
+    card.setConfig(config);
+    await flush();
+
+    const editor = new Editor();
+    editor._hass = hass;
+    editor._deviceCtx = card._ctx;
+    editor._dispatchConfig = (next) => {
+      editor._config = next;
+      card.setConfig(next);
+      editor._render();
+    };
+    const useConfig = (next) => editor._dispatchConfig(next);
+    const toggleLan = (checked) => {
+      const input = editor.shadowRoot.getElementById("dynamic_port_details");
+      assert.ok(input, `${id} must offer the LAN setting in the editor`);
+      input.checked = checked;
+      input.dispatchEvent(new window.Event("change"));
+    };
+    const lanDetails = () => [...card.shadowRoot.querySelectorAll(".detail-title")]
+      .some((title) => title.textContent === "Port 1");
+    const selectedOutlet = () => card.shadowRoot.querySelector("[data-outlet-key].selected");
+
+    useConfig(config);
+    assert.equal(lanDetails(), true);
+    toggleLan(true);
+    assert.equal(editor._config.dynamic_port_details, true);
+    assert.equal(editor._config.dynamic_outlet_details, true);
+    assert.equal(lanDetails(), false);
+    assert.equal(selectedOutlet(), null);
+
+    const selectLan = () => card.shadowRoot.querySelector(".ups-network-ports .port").click();
+    selectLan();
+    assert.equal(lanDetails(), true);
+    selectLan();
+    assert.equal(lanDetails(), false);
+
+    useConfig({ device_id: id, fake_device: true });
+    toggleLan(true);
+    assert.equal(editor._config.dynamic_outlet_details, false, "changing LAN must preserve static outlets");
+    assert.equal(editor.shadowRoot.getElementById("default_outlet").hasAttribute("disabled"), false);
+
+    useConfig({ device_id: id, fake_device: true, dynamic_port_details: true });
+    toggleLan(false);
+    assert.equal(editor._config.dynamic_outlet_details, true, "changing a legacy setting must preserve dynamic outlets");
+    assert.equal(lanDetails(), true);
+  }
+});
 
 for (const [model, portCount] of [["UDMPRO", 11], ["US8P60", 8]]) {
   test(`#330: ${model} renders and updates links from HA 2026.12 port devices`, async () => {
