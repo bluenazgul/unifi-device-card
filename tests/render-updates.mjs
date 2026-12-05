@@ -194,6 +194,17 @@ for (const identifier of ["UDMA69", "UDMA69B"]) {
   }
 }
 
+test("#334: Cloud Gateway Fiber renders its product name and seven ports", async () => {
+  const { card } = await fixture({
+    model: "UDMA6A8", model_id: "UCGF", hw_version: "19", sw_version: "6.0.19.36569",
+  }, {}, true);
+
+  assert.equal(card._ctx.type, "gateway");
+  assert.match(card.shadowRoot.querySelector(".subtitle").textContent, /Cloud Gateway Fiber/);
+  const portKeys = Array.from(card.shadowRoot.querySelectorAll(".frontpanel .port"), (port) => port.dataset.key);
+  assert.deepEqual(portKeys.sort(), ["port-1", "port-2", "port-3", "port-4", "sfp_1", "sfp_2", "wan"]);
+});
+
 for (const model of ["USL8LPB", "USL16LPB", "USW48P", "UDMPRO", "U6IW"]) {
   test(`${model}: selected and non-selected links recover after unavailable speed states`, async () => {
     const { card } = await fixture(model);

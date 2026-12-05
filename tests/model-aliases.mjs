@@ -96,6 +96,14 @@ assert.equal(resolveModelKey({ model_id: "UDMA690" }), null, "unverified model f
 assert.equal(resolveModelKey({ model_id: "UX", model: "UniFi Express" }), "UX");
 assert.equal(getDeviceLayout({ model_id: "UX" }).displayModel, "UniFi Express");
 
+test("Cloud Gateway Fiber identifiers resolve to the Cloud Gateway Fiber layout", () => {
+  for (const identifier of ["UDMA6A8", "UCGF"]) {
+    for (const field of ["model", "model_id"]) {
+      assert.equal(resolveModelKey({ [field]: identifier }), "UCGFIBER");
+    }
+  }
+});
+
 const inWallHd = {
   model_id: "UHDIW",
   model: "UniFi Access Point",

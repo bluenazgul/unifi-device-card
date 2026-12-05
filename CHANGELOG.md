@@ -1,5 +1,27 @@
 # Changelog
 
+## [v1.0.7]
+
+### 🐛 Bug Fixes
+
+- Recognize the Cloud Gateway Fiber when Home Assistant reports `UDMA6A8` or `UCGF` and show its product name and seven-port layout (#334).
+
+### ✨ Hints
+
+If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
+
+If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
+
+<a href="https://www.paypal.me/bluenazgul">
+  <img
+    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
+    alt="Donate with PayPal"
+    width="220"
+  />
+</a>
+
+<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
 ## [v1.0.6]
 
 ### ✨ Features
