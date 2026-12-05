@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.bad93e7 */
+/* UniFi Device Card 0.0.0-dev.86cf27c */
 
 // src/model-registry.js
 function range(start, end) {
@@ -7556,8 +7556,12 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const checked = !!ev.target.checked;
     this._emitConfig({ show_panel: checked ? void 0 : false });
   }
-  _onDynamicPortDetailsChange(ev) {
-    this._emitConfig({ dynamic_port_details: ev.target.checked ? true : void 0 });
+  _onDynamicPortDetailsChange(ev, isUpsDevice) {
+    const config = { dynamic_port_details: ev.target.checked ? true : void 0 };
+    if (isUpsDevice) {
+      config.dynamic_outlet_details = isDynamicOutletDetailsEnabled(this._config);
+    }
+    this._emitConfig(config);
   }
   _onShowBackPanelChange(ev) {
     this._emitConfig({ show_back_panel: ev.target.checked ? void 0 : false });
@@ -8275,9 +8279,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
           </details>
         </div>` : ""}
 
-        ${isSwitchOrGateway || supportsIntegratedPorts ? `
+        ${isUpsDevice || isSwitchOrGateway || supportsIntegratedPorts ? `
         <div class="field">
-          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}</label>
+          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}${isUpsDevice ? " (LAN)" : ""}</label>
           <label class="checkbox-row">
             <input id="dynamic_port_details" type="checkbox" ${dynamicPortDetails ? "checked" : ""}>
             <span>${escapeHtml(this._t("editor_dynamic_port_details_text"))}</span>
@@ -8488,7 +8492,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this.shadowRoot.getElementById("show_telemetry")?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
     this.shadowRoot.getElementById("show_panel")?.addEventListener("change", (ev) => this._onShowPanelChange(ev));
     this.shadowRoot.getElementById("show_back_panel")?.addEventListener("change", (ev) => this._onShowBackPanelChange(ev));
-    this.shadowRoot.getElementById("dynamic_port_details")?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev));
+    this.shadowRoot.getElementById("dynamic_port_details")?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev, isUpsDevice));
     this.shadowRoot.getElementById("dynamic_outlet_details")?.addEventListener("change", (ev) => this._onDynamicOutletDetailsChange(ev));
     this.shadowRoot.getElementById("default_outlet")?.addEventListener("change", (ev) => this._emitConfig({ default_outlet: ev.target.value || void 0 }));
     this.shadowRoot.getElementById("outlet_power_badges")?.addEventListener("change", (ev) => this._emitConfig({ outlet_power_badges: ev.target.checked ? true : void 0 }));
@@ -8567,7 +8571,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.bad93e7";
+var VERSION = "0.0.0-dev.86cf27c";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
