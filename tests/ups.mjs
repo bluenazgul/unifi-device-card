@@ -13,7 +13,7 @@ import {
 } from "../src/helpers.js";
 import { getTranslations } from "../src/translations.js";
 import { parseUnifiDeviceUniqueId, parseUnifiOutletUniqueId } from "../src/unique-id.js";
-import { getFakeDevices, MODEL_REGISTRY } from "../src/model-registry.js";
+import { getDeviceLayout, getFakeDevices, MODEL_REGISTRY } from "../src/model-registry.js";
 
 const entities = [
   ["ups_battery_level", "sensor.ups_battery_level"],
@@ -85,6 +85,13 @@ assert.equal(
 assert.equal(hasUpsFrontDisplay({ model_id: "USPDA2B" }), true);
 assert.equal(hasUpsFrontDisplay({ model: "USWDA25" }), false);
 assert.equal(isUpsTower({ model_id: "USWDA24" }), true);
+assert.equal(isUpsTower({ model: "USWDA23" }), true);
+assert.equal(hasUpsFrontDisplay({ model: "USPDA2C" }), true);
+assert.equal(getDeviceLayout({ model: "USWDA23" }).outletCount, 10);
+assert.equal(getDeviceLayout({ model: "USWDA26" }).outletCount, 8);
+assert.equal(getDeviceLayout({ model: "USPDA2C" }).outletCount, 9);
+assert.ok(getUnavailableHeaderTelemetryKeys({ type: "ups", model: "USWDA26" }).includes("ups_bypass_voltage"));
+assert.ok(getUnavailableHeaderTelemetryKeys({ type: "ups", model: "USPDA2C" }).includes("ups_input_voltage"));
 assert.equal(MODEL_REGISTRY.USPDA2B.theme, "silver");
 assert.equal(MODEL_REGISTRY.USWDA25.theme, "silver");
 assert.equal(MODEL_REGISTRY.USWDA24.theme, "white");
@@ -96,7 +103,7 @@ assert.equal(normalizeUpsLayout("invalid"), "combined");
 const fakeUpsDevices = getFakeDevices().filter((device) => device.type === "ups");
 assert.deepEqual(
   fakeUpsDevices.map((device) => device.id).sort(),
-  ["fake:USPDA2B", "fake:USWDA24", "fake:USWDA25"]
+  ["fake:USPDA2B", "fake:USPDA2C", "fake:USWDA24", "fake:USWDA25"]
 );
 const fakeUpsProContext = await getDeviceContext({}, "fake:USPDA2B", { fake_device: true });
 const fakeUpsContext = await getDeviceContext({}, "fake:USWDA25", { fake_device: true });

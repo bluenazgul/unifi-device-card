@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseHTML } from "linkedom";
+import { getFakeDevices } from "../src/model-registry.js";
 
 // Use a DOM implementation so identity, text updates and retained event
 // listeners are checked, rather than only comparing generated HTML strings.
@@ -35,6 +36,7 @@ globalThis.HTMLElement = class extends window.HTMLElement {
 };
 await import("../src/unifi-device-card.js");
 const Card = elements.get("unifi-device-card");
+const Editor = elements.get("unifi-device-card-editor");
 const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
@@ -131,6 +133,60 @@ function portLinkStatus(card) {
     ?.querySelector(".detail-value");
 }
 
+test("UPS editor independently controls the management LAN and outlet details", async () => {
+  const hass = { language: "en", states: {} };
+  for (const { id } of getFakeDevices().filter(({ type }) => type === "ups")) {
+    const config = { device_id: id, fake_device: true, dynamic_outlet_details: true };
+    const card = new Card();
+    card._hass = hass;
+    card.setConfig(config);
+    await flush();
+
+    const editor = new Editor();
+    editor._hass = hass;
+    editor._deviceCtx = card._ctx;
+    editor._dispatchConfig = (next) => {
+      editor._config = next;
+      card.setConfig(next);
+      editor._render();
+    };
+    const useConfig = (next) => editor._dispatchConfig(next);
+    const toggleLan = (checked) => {
+      const input = editor.shadowRoot.getElementById("dynamic_port_details");
+      assert.ok(input, `${id} must offer the LAN setting in the editor`);
+      input.checked = checked;
+      input.dispatchEvent(new window.Event("change"));
+    };
+    const lanDetails = () => [...card.shadowRoot.querySelectorAll(".detail-title")]
+      .some((title) => title.textContent === "Port 1");
+    const selectedOutlet = () => card.shadowRoot.querySelector("[data-outlet-key].selected");
+
+    useConfig(config);
+    assert.equal(lanDetails(), true);
+    toggleLan(true);
+    assert.equal(editor._config.dynamic_port_details, true);
+    assert.equal(editor._config.dynamic_outlet_details, true);
+    assert.equal(lanDetails(), false);
+    assert.equal(selectedOutlet(), null);
+
+    const selectLan = () => card.shadowRoot.querySelector(".ups-network-ports .port").click();
+    selectLan();
+    assert.equal(lanDetails(), true);
+    selectLan();
+    assert.equal(lanDetails(), false);
+
+    useConfig({ device_id: id, fake_device: true });
+    toggleLan(true);
+    assert.equal(editor._config.dynamic_outlet_details, false, "changing LAN must preserve static outlets");
+    assert.equal(editor.shadowRoot.getElementById("default_outlet").hasAttribute("disabled"), false);
+
+    useConfig({ device_id: id, fake_device: true, dynamic_port_details: true });
+    toggleLan(false);
+    assert.equal(editor._config.dynamic_outlet_details, true, "changing a legacy setting must preserve dynamic outlets");
+    assert.equal(lanDetails(), true);
+  }
+});
+
 for (const [model, portCount] of [["UDMPRO", 11], ["US8P60", 8]]) {
   test(`#330: ${model} renders and updates links from HA 2026.12 port devices`, async () => {
     const { card, device } = await fixture(model, {}, true);
@@ -193,6 +249,36 @@ for (const identifier of ["UDMA69", "UDMA69B"]) {
     });
   }
 }
+
+test("#334: Cloud Gateway Fiber renders its product name and seven ports", async () => {
+  const { card } = await fixture({
+    model: "UDMA6A8", model_id: "UCGF", hw_version: "19", sw_version: "6.0.19.36569",
+  }, {}, true);
+
+  assert.equal(card._ctx.type, "gateway");
+  assert.match(card.shadowRoot.querySelector(".subtitle").textContent, /Cloud Gateway Fiber/);
+  const portKeys = Array.from(card.shadowRoot.querySelectorAll(".frontpanel .port"), (port) => port.dataset.key);
+  assert.deepEqual(portKeys.sort(), ["port-1", "port-2", "port-3", "port-4", "sfp_1", "sfp_2", "wan"]);
+});
+
+test("Dream Router 5G Max renders RJ45 WAN, SFP+ WAN, and three LAN ports", async () => {
+  const { card } = await fixture({ model: "UDMA6B9", model_id: null }, {}, true);
+  assert.equal(card._ctx.type, "gateway");
+  const portKeys = Array.from(card.shadowRoot.querySelectorAll(".frontpanel .port"), (port) => port.dataset.key);
+  assert.deepEqual(portKeys.sort(), ["port-1", "port-2", "port-3", "sfp_1", "wan"]);
+  const opticalPort = card.shadowRoot.querySelector('.frontpanel [data-key="sfp_1"].is-sfp');
+  assert.match(opticalPort?.getAttribute("title") ?? "", /SFP\+ WAN/);
+});
+
+test("BeaconHD and Device Bridge Switch render their physical device types", async () => {
+  const { card: beacon } = await fixture({ model: "UDMB", model_id: null });
+  assert.equal(beacon._ctx.type, "access_point");
+  assert.ok(beacon.shadowRoot.querySelector(".frontpanel.ap-extender"));
+
+  const { card: bridge } = await fixture({ model: "UDBA69F", model_id: null }, {}, true);
+  assert.equal(bridge._ctx.type, "switch");
+  assert.equal(bridge.shadowRoot.querySelectorAll(".frontpanel .port").length, 8);
+});
 
 for (const model of ["USL8LPB", "USL16LPB", "USW48P", "UDMPRO", "U6IW"]) {
   test(`${model}: selected and non-selected links recover after unavailable speed states`, async () => {

@@ -778,8 +778,13 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this._emitConfig({ show_panel: checked ? undefined : false });
   }
 
-  _onDynamicPortDetailsChange(ev) {
-    this._emitConfig({ dynamic_port_details: ev.target.checked ? true : undefined });
+  _onDynamicPortDetailsChange(ev, isUpsDevice) {
+    const config = { dynamic_port_details: ev.target.checked ? true : undefined };
+    if (isUpsDevice) {
+      // Older YAML can inherit outlet behavior from the port setting.
+      config.dynamic_outlet_details = isDynamicOutletDetailsEnabled(this._config);
+    }
+    this._emitConfig(config);
   }
 
   _onShowBackPanelChange(ev) {
@@ -1620,9 +1625,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
           </details>
         </div>` : ""}
 
-        ${(isSwitchOrGateway || supportsIntegratedPorts) ? `
+        ${(isUpsDevice || isSwitchOrGateway || supportsIntegratedPorts) ? `
         <div class="field">
-          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}</label>
+          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}${isUpsDevice ? " (LAN)" : ""}</label>
           <label class="checkbox-row">
             <input id="dynamic_port_details" type="checkbox" ${dynamicPortDetails ? "checked" : ""}>
             <span>${escapeHtml(this._t("editor_dynamic_port_details_text"))}</span>
@@ -1846,7 +1851,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this.shadowRoot.getElementById("show_back_panel")
       ?.addEventListener("change", (ev) => this._onShowBackPanelChange(ev));
     this.shadowRoot.getElementById("dynamic_port_details")
-      ?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev));
+      ?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev, isUpsDevice));
     this.shadowRoot.getElementById("dynamic_outlet_details")
       ?.addEventListener("change", (ev) => this._onDynamicOutletDetailsChange(ev));
     this.shadowRoot.getElementById("default_outlet")
