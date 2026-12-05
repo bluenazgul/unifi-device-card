@@ -1,4 +1,4 @@
-/* UniFi Device Card 1.0.6 */
+/* UniFi Device Card 1.0.7b1-dev */
 
 // src/model-registry.js
 function range(start, end) {
@@ -107,6 +107,40 @@ var ECS_48S_LAYOUT = {
   portCount: 54,
   specialSlots: [...opticalSlots("sfp28", range(49, 52), "sfp"), ...opticalSlots("qsfp28", [53, 54])]
 };
+var US24_GEN1_POE_LAYOUT = {
+  kind: "switch",
+  frontStyle: "quad-row",
+  theme: "silver",
+  rows: [range(1, 12), range(13, 24)],
+  portCount: 26,
+  poePortRange: [1, 24],
+  specialSlots: [
+    { key: "sfp_1", label: "SFP 1", port: 25, row: 0 },
+    { key: "sfp_2", label: "SFP 2", port: 26, row: 1 }
+  ]
+};
+var US48_GEN1_LAYOUT = {
+  kind: "switch",
+  frontStyle: "quad-row",
+  theme: "silver",
+  rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
+  portCount: 52,
+  specialSlots: [
+    { key: "sfp_1", label: "SFP+ 1", port: 49, media: "sfp_plus" },
+    { key: "sfp_2", label: "SFP+ 2", port: 50, media: "sfp_plus" },
+    { key: "sfp_3", label: "SFP 3", port: 51, media: "sfp" },
+    { key: "sfp_4", label: "SFP 4", port: 52, media: "sfp" }
+  ]
+};
+var UPS_2U_PRO_LAYOUT = {
+  kind: "ups",
+  frontStyle: "ups-rack",
+  rows: [[1]],
+  portCount: 1,
+  theme: "silver",
+  specialSlots: [],
+  upsFrontDisplay: true
+};
 var MODEL_REGISTRY = {
   // SmartPower devices use an outlet overview rather than a chassis rendering.
   UP6: {
@@ -135,14 +169,14 @@ var MODEL_REGISTRY = {
   // UNINTERRUPTIBLE POWER SUPPLIES
   // ══════════════════════════════════════════════════════════════════════════
   USPDA2B: {
-    kind: "ups",
-    frontStyle: "ups-rack",
-    rows: [[1]],
-    portCount: 1,
+    ...UPS_2U_PRO_LAYOUT,
     outletCount: 8,
-    displayModel: "UPS 2U Pro",
-    theme: "silver",
-    specialSlots: []
+    displayModel: "UPS 2U Pro"
+  },
+  USPDA2C: {
+    ...UPS_2U_PRO_LAYOUT,
+    outletCount: 9,
+    displayModel: "UPS 2U Pro (EU)"
   },
   USWDA25: {
     kind: "ups",
@@ -300,20 +334,11 @@ var MODEL_REGISTRY = {
       { key: "sfp_2", label: "SFP 2", port: 18 }
     ]
   },
-  // US 24 250W  — 24× 1G RJ45 PoE (all), 2× 1G SFP
-  US24P250: {
-    kind: "switch",
-    frontStyle: "quad-row",
-    rows: [range(1, 12), range(13, 24)],
-    portCount: 26,
-    displayModel: "US-24-250W",
-    theme: "silver",
-    poePortRange: [1, 24],
-    specialSlots: [
-      { key: "sfp_1", label: "SFP 1", port: 25, row: 0 },
-      { key: "sfp_2", label: "SFP 2", port: 26, row: 1 }
-    ]
-  },
+  US24P250: { ...US24_GEN1_POE_LAYOUT, displayModel: "US-24-250W" },
+  US24P500: { ...US24_GEN1_POE_LAYOUT, displayModel: "US-24-500W" },
+  US48: { ...US48_GEN1_LAYOUT, displayModel: "US-48" },
+  US48P500: { ...US48_GEN1_LAYOUT, displayModel: "US-48-500W", poePortRange: [1, 48] },
+  US48P750: { ...US48_GEN1_LAYOUT, displayModel: "US-48-750W", poePortRange: [1, 48] },
   // ══════════════════════════════════════════════════════════════════════════
   // SWITCHES — Generation 2 Standard (USW-*)
   // ══════════════════════════════════════════════════════════════════════════
@@ -798,19 +823,16 @@ var MODEL_REGISTRY = {
     poePortRange: [1, 8],
     specialSlots: []
   },
-  // USW Industrial  — 8× RJ45, 2× SFP+
+  // USW Industrial — 10× 1G RJ45, ports 1–8 provide PoE++.
   USWINDUSTRIAL: {
     kind: "switch",
     frontStyle: "single-row",
-    rows: [range(1, 8)],
+    rows: [range(1, 10)],
     portCount: 10,
     displayModel: "USW Industrial",
     theme: "silver",
     poePortRange: [1, 8],
-    specialSlots: [
-      { key: "sfp_1", label: "SFP+ 1", port: 9, media: "sfp_plus" },
-      { key: "sfp_2", label: "SFP+ 2", port: 10, media: "sfp_plus" }
-    ]
+    specialSlots: []
   },
   USWINDUSTRIALED: {
     kind: "switch",
@@ -1335,11 +1357,15 @@ var MODEL_REGISTRY = {
   UDR5GMAX: {
     kind: "gateway",
     frontStyle: "gateway-single-row",
-    rows: [[1, 2, 3, 4]],
+    rows: [[1, 2, 3]],
     portCount: 5,
     displayModel: "UDR 5G Max",
     theme: "white",
-    specialSlots: [{ key: "wan", label: "WAN", port: 5 }]
+    interfacePorts: { eth0: 1, eth1: 2, eth2: 3, eth3: 4, eth4: 5 },
+    specialSlots: [
+      { key: "wan", label: "2.5G RJ45 WAN", port: 4, media: "rj45" },
+      { key: "sfp_1", label: "SFP+ WAN", port: 5, media: "sfp_plus" }
+    ]
   },
   UDW: {
     kind: "gateway",
@@ -1482,9 +1508,65 @@ function getFakeDevices() {
   }));
 }
 var MODEL_ALIASES = {
+  S224250: "US24P250",
+  S224500: "US24P500",
+  S248500: "US48P500",
+  S248750: "US48P750",
+  US24250W: "US24P250",
+  US24500W: "US24P500",
+  US48G1: "US48",
+  US48500W: "US48P500",
+  US48750W: "US48P750",
+  USC8P450: "USWINDUSTRIAL",
+  UPS2UPROEU: "USPDA2C",
+  USWDA23: "USWDA24",
+  USWDA26: "USWDA25",
+  UPSTOWERUS: "USWDA24",
+  UPSTOWEREU: "USWDA24",
+  UPS2UUS: "USWDA25",
+  UPS2UEU: "USWDA25",
+  U2IW: "UAPIW",
+  U2L48: "UAPLR",
+  U2LV2: "UAPLR",
+  U2S48: "UAP",
+  U2SV2: "UAP",
+  U6MP: "U6MESHPRO",
+  ACCESSPOINTU6MESHPRO: "U6MESHPRO",
+  U7E: "UAPAC",
+  U7EV2: "UAPAC",
+  U7IWP: "UAPACIWPRO",
+  U7P: "UAPPRO",
+  U7SHD: "UAPSHD",
+  UAPACHD: "UAPHD",
+  UAPACSHD: "UAPSHD",
+  UAE6: "U6EXTENDER",
+  UAIW6: "U6IW",
+  UAPA693: "U7LITE",
+  UAPA697: "E7",
+  UAPA698: "E7CAMPUS",
+  UAPA699: "E7AUDIENCE",
+  UAPA69E: "U7MESH",
+  UAPA6A6: "U7PROOUTDOOR",
+  UAPA6AB: "E7AUDIENCE",
+  UAPA6AC: "U7PROXGS",
+  UAPA6AE: "U7PROXG",
+  UAPA6BA: "U7PROXGWALL",
+  UDBA69F: "UDBS",
+  UDBE802: "UDBPROSECTOR",
+  UDMA6AD: "UCGINDUSTRIAL",
+  UDMA6B9: "UDR5GMAX",
+  UDMB: "UAPBEACONHD",
+  DREAMMACHINEPRO: "UDMPRO",
+  DREAMMACHINESPECIALEDITION: "UDMPROSE",
+  UFLHD: "UAPFLEXHD",
+  UTREA06: "UTR",
+  UXSDM: "UWBXG",
+  UXBSDM: "UWBXG",
   UDMEA4B: "EFCORE",
   ENTERPRISEFIREWALLCORE: "EFCORE",
   UDMEA4C: "UDMBEAST",
+  UDMA6A8: "UCGFIBER",
+  UCGF: "UCGFIBER",
   UXGA6AA: "UXGFIBER",
   GATEWAYFIBER: "UXGFIBER",
   UXGENT: "UXGENTERPRISE",
@@ -1523,11 +1605,19 @@ var MODEL_ALIASES = {
   ACCESSPOINTU7LONGRANGE: "G7LR",
   UAPL6: "U6PLUS"
 };
+function exactModelKey(candidate) {
+  return MODEL_REGISTRY[candidate] ? candidate : MODEL_ALIASES[candidate] ?? null;
+}
+function resolveExactModelKey(device) {
+  return exactModelKey(normalizeModelIdentifier(device?.model_id)) ?? exactModelKey(normalizeModelIdentifier(device?.model));
+}
 function resolveModelKey(device) {
   const modelId = normalizeModelIdentifier(device?.model_id);
   const candidates = [device?.model_id, device?.model, device?.hw_version, device?.name, device?.name_by_user].filter(Boolean).map(normalizeModelIdentifier);
-  if (modelId && MODEL_REGISTRY[modelId]) return modelId;
-  if (MODEL_ALIASES[modelId]) return MODEL_ALIASES[modelId];
+  const model = normalizeModelIdentifier(device?.model);
+  if (modelId === "UDB" && ["UDBPRO", "DEVICEBRIDGEPRO"].includes(model)) return "UDBPRO";
+  const exactId = exactModelKey(modelId);
+  if (exactId) return exactId;
   if (modelId.includes("UDM67A")) return "UDMPRO";
   const productCandidates = [device?.model, device?.hw_version].filter(Boolean).map(normalizeModelKey);
   const hasAmbiguousDreamMachineId = !modelId || modelId.includes("UDMA67A");
@@ -1538,8 +1628,8 @@ function resolveModelKey(device) {
   }
   for (const candidate of candidates) {
     if (!candidate) continue;
-    if (MODEL_REGISTRY[candidate]) return candidate;
-    if (MODEL_ALIASES[candidate]) return MODEL_ALIASES[candidate];
+    const exactKey = exactModelKey(candidate);
+    if (exactKey) return exactKey;
     if (candidate === "USPSTRIP" || candidate === "SMARTPOWERSTRIP") return "UP6";
     if (["USPPDUPRO", "SMARTPOWERPDUPRO", "POWERDISTRIBUTIONPRO"].includes(candidate)) return "USPPDUP";
     if (candidate.includes("UDMPROSE")) return "UDMPROSE";
@@ -1793,7 +1883,6 @@ function resolveModelKey(device) {
     if (candidate === "US8") return "US8";
     if (candidate === "USC8P60") return "US8P60";
     if (candidate === "USC8P150") return "US8P150";
-    if (candidate === "USC8P450") return "USWINDUSTRIAL";
     if (candidate.includes("USC8")) return "USC8";
     if (candidate.includes("US8P60")) return "US8P60";
     if (candidate.includes("US860W")) return "US8P60";
@@ -1804,10 +1893,10 @@ function resolveModelKey(device) {
     if (candidate.includes("US16POE150")) return "US16P150";
     if (candidate.includes("US16150W")) return "US16P150";
     if (candidate.includes("S216150")) return "US16P150";
-    if (candidate.includes("S224250")) return "USL24P";
-    if (candidate.includes("S224500")) return "USL24P";
-    if (candidate.includes("S248500")) return "USL48P";
-    if (candidate.includes("S248750")) return "USL48P";
+    if (candidate.includes("S224250")) return "US24P250";
+    if (candidate.includes("S224500")) return "US24P500";
+    if (candidate.includes("S248500")) return "US48P500";
+    if (candidate.includes("S248750")) return "US48P750";
     if (candidate.includes("USMINI")) return "USMINI";
     if (candidate === "USMINI2") return "USMINI";
     if (candidate.includes("FLEXMINI")) return "USMINI";
@@ -2320,7 +2409,10 @@ function classifyDeviceType(identity, capabilities, entities = [], device = null
   const translationKeys = new Set((entities || []).map((entity) => String(entity?.translation_key || "").toLowerCase()));
   const upsSignals = ["USPDA2B", "USWDA24", "USWDA25"].includes(model) || translationKeys.has("ups_battery_level") || translationKeys.has("ups_battery_runtime") || name.includes("ups 2u") || name.includes("uninterruptible power supply");
   if (upsSignals) return "ups";
-  const modelKey = resolveModelKey(device || identity || {});
+  const modelIdentity = device ?? identity;
+  const exactKind = MODEL_REGISTRY[resolveExactModelKey(modelIdentity)]?.kind;
+  if (exactKind) return exactKind;
+  const modelKey = resolveModelKey(modelIdentity);
   if (MODEL_REGISTRY[modelKey]?.kind === "power_distribution") return "power_distribution";
   const registryType = fromModel(model);
   if (registryType) return registryType;
@@ -2506,10 +2598,10 @@ function getDeviceType(device, entities = []) {
   return classifyDeviceType(identity, capabilities, entities, device);
 }
 function hasUpsFrontDisplay(device) {
-  return [device?.model_id, device?.model, device?.hw_version].some((value) => normalizeModelStr(value) === "USPDA2B");
+  return MODEL_REGISTRY[resolveModelKey(device)]?.upsFrontDisplay === true;
 }
 function isUpsTower(device) {
-  return [device?.model_id, device?.model, device?.hw_version].some((value) => normalizeModelStr(value) === "USWDA24");
+  return MODEL_REGISTRY[resolveModelKey(device)]?.frontStyle === "ups-tower";
 }
 function getDeviceOutletEntities(entities, identity = null) {
   const outlets = /* @__PURE__ */ new Map();
@@ -2994,10 +3086,8 @@ function getUnavailableHeaderTelemetryKeys(deviceContext) {
       "ups_output_voltage",
       "ups_output_power_factor"
     ];
-    const model = normalizeModelStr(
-      deviceContext?.identity?.model_id || deviceContext?.device?.model_id || deviceContext?.model
-    );
-    if (model === "USPDA2B") expected.push("ups_input_voltage");
+    const model = deviceContext.layout?.modelKey ?? resolveModelKey(deviceContext.device ?? deviceContext.identity ?? deviceContext);
+    if (MODEL_REGISTRY[model]?.upsFrontDisplay) expected.push("ups_input_voltage");
     if (model === "USWDA25") expected.push("ups_bypass_voltage");
     return expected.filter((key) => !deviceContext[`${key}_entity`]);
   }
@@ -6784,8 +6874,8 @@ function getUpsEntityDiagnostics(context, hass, showTelemetry = true) {
   );
   if (showTelemetry) {
     const keys = context.type === "ups" ? UPS_TELEMETRY_KEYS.filter((key) => !["ups_input_voltage", "ups_bypass_voltage"].includes(key)) : [];
-    const model = context.identity?.model_id || context.device?.model_id;
-    if (model === "USPDA2B") keys.push("ups_input_voltage");
+    const model = context.layout?.modelKey ?? resolveModelKey(context.device ?? context.identity ?? context);
+    if (MODEL_REGISTRY[model]?.upsFrontDisplay) keys.push("ups_input_voltage");
     if (model === "USWDA25") keys.push("ups_bypass_voltage");
     for (const key of keys) check(key, sensorCandidates(key, key, context[`${key}_entity`]));
     const acChecks = [
@@ -7466,8 +7556,12 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const checked = !!ev.target.checked;
     this._emitConfig({ show_panel: checked ? void 0 : false });
   }
-  _onDynamicPortDetailsChange(ev) {
-    this._emitConfig({ dynamic_port_details: ev.target.checked ? true : void 0 });
+  _onDynamicPortDetailsChange(ev, isUpsDevice) {
+    const config = { dynamic_port_details: ev.target.checked ? true : void 0 };
+    if (isUpsDevice) {
+      config.dynamic_outlet_details = isDynamicOutletDetailsEnabled(this._config);
+    }
+    this._emitConfig(config);
   }
   _onShowBackPanelChange(ev) {
     this._emitConfig({ show_back_panel: ev.target.checked ? void 0 : false });
@@ -8185,9 +8279,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
           </details>
         </div>` : ""}
 
-        ${isSwitchOrGateway || supportsIntegratedPorts ? `
+        ${isUpsDevice || isSwitchOrGateway || supportsIntegratedPorts ? `
         <div class="field">
-          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}</label>
+          <label>${escapeHtml(this._t("editor_dynamic_port_details_label"))}${isUpsDevice ? " (LAN)" : ""}</label>
           <label class="checkbox-row">
             <input id="dynamic_port_details" type="checkbox" ${dynamicPortDetails ? "checked" : ""}>
             <span>${escapeHtml(this._t("editor_dynamic_port_details_text"))}</span>
@@ -8398,7 +8492,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this.shadowRoot.getElementById("show_telemetry")?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
     this.shadowRoot.getElementById("show_panel")?.addEventListener("change", (ev) => this._onShowPanelChange(ev));
     this.shadowRoot.getElementById("show_back_panel")?.addEventListener("change", (ev) => this._onShowBackPanelChange(ev));
-    this.shadowRoot.getElementById("dynamic_port_details")?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev));
+    this.shadowRoot.getElementById("dynamic_port_details")?.addEventListener("change", (ev) => this._onDynamicPortDetailsChange(ev, isUpsDevice));
     this.shadowRoot.getElementById("dynamic_outlet_details")?.addEventListener("change", (ev) => this._onDynamicOutletDetailsChange(ev));
     this.shadowRoot.getElementById("default_outlet")?.addEventListener("change", (ev) => this._emitConfig({ default_outlet: ev.target.value || void 0 }));
     this.shadowRoot.getElementById("outlet_power_badges")?.addEventListener("change", (ev) => this._emitConfig({ outlet_power_badges: ev.target.checked ? true : void 0 }));
@@ -8477,7 +8571,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "1.0.6";
+var VERSION = "1.0.7b1-dev";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;

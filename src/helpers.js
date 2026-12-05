@@ -255,13 +255,11 @@ export function getDeviceType(device, entities = []) {
 }
 
 export function hasUpsFrontDisplay(device) {
-  return [device?.model_id, device?.model, device?.hw_version]
-    .some((value) => normalizeModelStr(value) === "USPDA2B");
+  return MODEL_REGISTRY[resolveModelKey(device)]?.upsFrontDisplay === true;
 }
 
 export function isUpsTower(device) {
-  return [device?.model_id, device?.model, device?.hw_version]
-    .some((value) => normalizeModelStr(value) === "USWDA24");
+  return MODEL_REGISTRY[resolveModelKey(device)]?.frontStyle === "ups-tower";
 }
 
 export function getDeviceOutletEntities(entities, identity = null) {
@@ -881,10 +879,9 @@ export function getUnavailableHeaderTelemetryKeys(deviceContext) {
       "ups_output_voltage",
       "ups_output_power_factor",
     ];
-    const model = normalizeModelStr(
-      deviceContext?.identity?.model_id || deviceContext?.device?.model_id || deviceContext?.model
-    );
-    if (model === "USPDA2B") expected.push("ups_input_voltage");
+    const model = deviceContext.layout?.modelKey
+      ?? resolveModelKey(deviceContext.device ?? deviceContext.identity ?? deviceContext);
+    if (MODEL_REGISTRY[model]?.upsFrontDisplay) expected.push("ups_input_voltage");
     if (model === "USWDA25") expected.push("ups_bypass_voltage");
     return expected.filter((key) => !deviceContext[`${key}_entity`]);
   }

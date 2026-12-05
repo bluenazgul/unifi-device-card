@@ -1,4 +1,5 @@
 import { normalizeMac } from "./identity.js";
+import { MODEL_REGISTRY, resolveModelKey } from "./model-registry.js";
 import { parseUnifiDeviceUniqueId, parseUnifiOutletUniqueId } from "./unique-id.js";
 
 export const UPS_TELEMETRY_KEYS = [
@@ -98,8 +99,8 @@ export function getUpsEntityDiagnostics(context, hass, showTelemetry = true) {
   if (showTelemetry) {
     const keys = context.type === "ups"
       ? UPS_TELEMETRY_KEYS.filter((key) => !["ups_input_voltage", "ups_bypass_voltage"].includes(key)) : [];
-    const model = context.identity?.model_id || context.device?.model_id;
-    if (model === "USPDA2B") keys.push("ups_input_voltage");
+    const model = context.layout?.modelKey ?? resolveModelKey(context.device ?? context.identity ?? context);
+    if (MODEL_REGISTRY[model]?.upsFrontDisplay) keys.push("ups_input_voltage");
     if (model === "USWDA25") keys.push("ups_bypass_voltage");
     for (const key of keys) check(key, sensorCandidates(key, key, context[`${key}_entity`]));
     const acChecks = [
