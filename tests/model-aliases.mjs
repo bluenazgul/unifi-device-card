@@ -14,6 +14,7 @@ import {
   inferPortCountFromModel,
   MODEL_REGISTRY,
   resolveModelKey,
+  validateModelRegistry,
 } from "../src/model-registry.js";
 
 test("UniFi Network catalogue codes and product names resolve to the approved layouts", () => {
@@ -102,6 +103,76 @@ test("Cloud Gateway Fiber identifiers resolve to the Cloud Gateway Fiber layout"
       assert.equal(resolveModelKey({ [field]: identifier }), "UCGFIBER");
     }
   }
+});
+
+test("controller codes select the right device type with either model field", () => {
+  const cases = [
+    ["gateway", {
+      UDMA6AD: "UCGINDUSTRIAL", UDMA6B9: "UDR5GMAX", UTREA06: "UTR",
+      "Dream Machine Pro": "UDMPRO", "Dream Machine Special Edition": "UDMPROSE",
+    }],
+    ["access_point", {
+      U2IW: "UAPIW", U2L48: "UAPLR", U2Lv2: "UAPLR", U2S48: "UAP", U2Sv2: "UAP",
+      U6MP: "U6MESHPRO", "Access Point U6 Mesh Pro": "U6MESHPRO",
+      U7E: "UAPAC", U7Ev2: "UAPAC", U7IWP: "UAPACIWPRO", U7P: "UAPPRO", U7SHD: "UAPSHD",
+      "UAP-AC-HD": "UAPHD", "UAP-AC-SHD": "UAPSHD", UAE6: "U6EXTENDER", UAIW6: "U6IW",
+      UAPA693: "U7LITE", UAPA697: "E7", UAPA698: "E7CAMPUS", UAPA699: "E7AUDIENCE",
+      UAPA69E: "U7MESH", UAPA6A6: "U7PROOUTDOOR", UAPA6AB: "E7AUDIENCE", UAPA6AC: "U7PROXGS",
+      UAPA6AE: "U7PROXG", UAPA6BA: "U7PROXGWALL", UDBE802: "UDBPROSECTOR", UDMB: "UAPBEACONHD",
+      UFLHD: "UAPFLEXHD", UXSDM: "UWBXG", UXBSDM: "UWBXG",
+    }],
+    ["switch", {
+      UDBA69F: "UDBS", USC8P450: "USWINDUSTRIAL", S224250: "US24P250", "US-24-250W": "US24P250",
+      S224500: "US24P500", "US-24-500W": "US24P500", "US-48-G1": "US48",
+      S248500: "US48P500", "US-48-500W": "US48P500", S248750: "US48P750", "US-48-750W": "US48P750",
+    }],
+    ["ups", {
+      USWDA23: "USWDA24", USWDA26: "USWDA25", USPDA2C: "USPDA2C", "UPS-2U-Pro-EU": "USPDA2C",
+      "UPS-Tower-US": "USWDA24", "UPS-Tower-EU": "USWDA24", "UPS-2U-US": "USWDA25", "UPS-2U-EU": "USWDA25",
+    }],
+  ];
+  for (const [kind, models] of cases) {
+    for (const [identifier, key] of Object.entries(models)) {
+      for (const field of ["model", "model_id"]) {
+        const identity = { [field]: identifier, name_by_user: "Rack Lab", hw_version: "19" };
+        assert.equal(getDeviceLayout(identity).modelKey, key, `${field}=${identifier}`);
+        assert.equal(classifyDeviceType(identity, { ports: true }), kind, `${field}=${identifier}`);
+      }
+    }
+  }
+});
+
+test("ambiguous controller codes use explicit product hints and preserve the legacy defaults", () => {
+  assert.equal(resolveModelKey({ model: "UDMA67A" }), "UDM");
+  assert.equal(resolveModelKey({ model_id: "UDMA67A", model: "UDMA67A (UDR7)" }), "UDR7");
+  assert.equal(resolveModelKey({ model_id: "UDB", name_by_user: "Device Bridge Pro" }), "UDB");
+  assert.equal(resolveModelKey({ model_id: "UDB", model: "Device Bridge Pro" }), "UDBPRO");
+  assert.equal(resolveModelKey({ model_id: "UDB-Pro", model: "UDB" }), "UDBPRO");
+  assert.equal(classifyDeviceType({ model: "UAPUNKNOWN", name: "Device Bridge Switch" }), "access_point");
+});
+
+test("Gen1 switches keep their PoE controls and saved optical port keys", () => {
+  for (const [identifier, lastPort] of [["S224250", 24], ["S224500", 24], ["S248500", 48], ["S248750", 48]]) {
+    const layout = getDeviceLayout({ model: identifier });
+    assert.deepEqual(layout.poePortRange, [1, lastPort], identifier);
+    const poe = { port: lastPort, poe_switch_entity: "switch.last_port_poe" };
+    assert.equal(mergePortsWithLayout(layout, [poe]).at(-1)?.poe_switch_entity, poe.poe_switch_entity);
+  }
+
+  const layout = getDeviceLayout({ model: "S248500" });
+  assert.deepEqual(layout.specialSlots.map(({ key, port, media }) => [key, port, media]), [
+    ["sfp_1", 49, "sfp_plus"], ["sfp_2", 50, "sfp_plus"],
+    ["sfp_3", 51, "sfp"], ["sfp_4", 52, "sfp"],
+  ]);
+  assert.equal(getDefaultPort(layout.specialSlots, layout.specialSlots, "sfp_3", () => false)?.port, 51);
+  assert.equal(getDeviceLayout({ model: "US48" }).poePortRange, undefined);
+
+  const industrial = getDeviceLayout({ model: "USC8P450" });
+  assert.deepEqual(industrial.rows.flat(), Array.from({ length: 10 }, (_, index) => index + 1));
+  assert.deepEqual(industrial.poePortRange, [1, 8]);
+  assert.deepEqual(industrial.specialSlots, []);
+  const changedKeys = new Set(["UDR5GMAX", "US24P250", "US24P500", "US48", "US48P500", "US48P750", "USWINDUSTRIAL"]);
+  assert.ok(validateModelRegistry().filter(({ key }) => changedKeys.has(key)).every(({ issues }) => issues.length === 0));
 });
 
 const inWallHd = {

@@ -205,6 +205,25 @@ test("#334: Cloud Gateway Fiber renders its product name and seven ports", async
   assert.deepEqual(portKeys.sort(), ["port-1", "port-2", "port-3", "port-4", "sfp_1", "sfp_2", "wan"]);
 });
 
+test("Dream Router 5G Max renders RJ45 WAN, SFP+ WAN, and three LAN ports", async () => {
+  const { card } = await fixture({ model: "UDMA6B9", model_id: null }, {}, true);
+  assert.equal(card._ctx.type, "gateway");
+  const portKeys = Array.from(card.shadowRoot.querySelectorAll(".frontpanel .port"), (port) => port.dataset.key);
+  assert.deepEqual(portKeys.sort(), ["port-1", "port-2", "port-3", "sfp_1", "wan"]);
+  const opticalPort = card.shadowRoot.querySelector('.frontpanel [data-key="sfp_1"].is-sfp');
+  assert.match(opticalPort?.getAttribute("title") ?? "", /SFP\+ WAN/);
+});
+
+test("BeaconHD and Device Bridge Switch render their physical device types", async () => {
+  const { card: beacon } = await fixture({ model: "UDMB", model_id: null });
+  assert.equal(beacon._ctx.type, "access_point");
+  assert.ok(beacon.shadowRoot.querySelector(".frontpanel.ap-extender"));
+
+  const { card: bridge } = await fixture({ model: "UDBA69F", model_id: null }, {}, true);
+  assert.equal(bridge._ctx.type, "switch");
+  assert.equal(bridge.shadowRoot.querySelectorAll(".frontpanel .port").length, 8);
+});
+
 for (const model of ["USL8LPB", "USL16LPB", "USW48P", "UDMPRO", "U6IW"]) {
   test(`${model}: selected and non-selected links recover after unavailable speed states`, async () => {
     const { card } = await fixture(model);

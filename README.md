@@ -342,9 +342,9 @@ Unset options use the defaults below. Model-specific settings take effect only w
 
 | Model | Ports | Panel |
 |---|---|---|
-| UPS 2U Pro (`USPDA2B`) | 8 outlets + 1 management RJ45 | Silver rack |
-| UPS 2U (`USWDA25`) | 8 outlets + 1 management RJ45 | Silver rack |
-| UPS Tower (`USWDA24`) | 10 outlets + 1 management RJ45 | White tower |
+| UPS 2U Pro (`USPDA2B`, `USPDA2C`) | 8 (US) / 9 (EU) outlets + 1 management RJ45 | Silver rack |
+| UPS 2U (`USWDA25`, `USWDA26`) | 8 outlets + 1 management RJ45 | Silver rack |
+| UPS Tower (`USWDA23`, `USWDA24`) | 10 outlets + 1 management RJ45 | White tower |
 | SmartPower Strip (`UP6`, `USP-Strip`) | 6 AC outlets + 1 shared USB group | Outlet overview |
 | SmartPower PDU Pro (`USPPDUP`, `USP-PDU-Pro`) | 16 AC outlets + 4 USB outlets | Outlet overview |
 | UniFi Switch Compact 8 (`USC8`) | 8 | Silver |
@@ -362,7 +362,8 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | USW 16 PoE (`USL16P`) | 16 + 2 SFP | Silver |
 | USW 24 (`USL24`) | 24 + 2 SFP | Silver |
 | USW 24 PoE (`USL24P`, `USL24PB`, `USW24P`) | 24 + 2 SFP | Silver |
-| US-24-250W (`US24P250`) | 24 + 2 SFP | Silver |
+| US-24-250W / US-24-500W (`US24P250`, `US24P500`) | 24 PoE + 2 SFP | Silver |
+| US-48 / US-48-500W / US-48-750W (`US48`, `US48P500`, `US48P750`) | 48 + 2 SFP+ + 2 SFP | Silver |
 | USW 48 (`USL48`) | 48 + 4 SFP | Silver |
 | USW 48 PoE (`USL48P`, `USW48P`) | 48 + 4 SFP | Silver |
 | USW Pro 24 PoE (`US24PRO`) | 24 + 2 SFP+ | Silver |
@@ -384,7 +385,7 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | US XG 6 PoE (`USXG6POE`) | 6 | Silver |
 | USW WAN / WAN RJ45 (`USWWAN`, `USWWANRJ45`) | 4 | Silver |
 | USW Mission Critical (`USWMISSIONCRITICAL`) | 9 | Silver |
-| USW Industrial (`USWINDUSTRIAL`) | 8 + 2 SFP+ | Silver |
+| USW Industrial (`USWINDUSTRIAL`, `USC8P450`) | 10 RJ45 (8 PoE++) | Silver |
 | USW Aggregation (`USL8A`) | 8 SFP+ | Silver |
 | USW Pro Aggregation (`USAGGPRO`) | 28 SFP+ + 4 SFP28 | Silver |
 | Pro XG Aggregation (`USWF003`) | 32 SFP28 | Silver |
@@ -423,7 +424,7 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | UDM Pro (`UDMPRO`) | 8 + WAN/SFP+ | Silver |
 | UDM SE (`UDMPROSE`) | 8 + WAN/SFP+ | Silver |
 | UniFi Express / Express 7 (`UX`, `UX7`, `UDMA69`, `UDMA69B`) | LAN + WAN | White |
-| Dream Router 5G Max (`UDR5GMAX`) | 4 + WAN | White |
+| Dream Router 5G Max (`UDR5GMAX`, `UDMA6B9`) | 3 + WAN (RJ45) + SFP+ WAN | White |
 | Dream Wall (`UDW`) | Integrated WiFi + 12 PoE LAN + 2.5 GbE WAN + 2 SFP+ | White |
 | UXG Max (`UXGMAX`) | 4 + WAN | White |
 | UniFi Travel Router (`UTR`) | LAN + WAN | White |

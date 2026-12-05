@@ -2,6 +2,7 @@ import {
   AP_MODEL_PREFIXES,
   GATEWAY_MODEL_PREFIXES,
   MODEL_REGISTRY,
+  resolveExactModelKey,
   resolveModelKey,
   SWITCH_MODEL_PREFIXES,
 } from "./model-registry.js";
@@ -47,7 +48,11 @@ export function classifyDeviceType(identity, capabilities, entities = [], device
     name.includes("uninterruptible power supply");
   if (upsSignals) return "ups";
 
-  const modelKey = resolveModelKey(device || identity || {});
+  const modelIdentity = device ?? identity;
+  const exactKind = MODEL_REGISTRY[resolveExactModelKey(modelIdentity)]?.kind;
+  if (exactKind) return exactKind;
+
+  const modelKey = resolveModelKey(modelIdentity);
   if (MODEL_REGISTRY[modelKey]?.kind === "power_distribution") return "power_distribution";
 
   const registryType = fromModel(model);

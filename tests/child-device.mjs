@@ -288,6 +288,22 @@ test("#330: Security Gateways bind interface names to their physical ports", asy
   }
 });
 
+test("Dream Router 5G Max binds both WAN interfaces in old and new HA registries", async () => {
+  const device = { ...registeredDevice, model: "UDMA6B9" };
+  const interfaces = ["eth0", "eth1", "eth2", "eth3", "eth4"];
+  for (const onChildDevices of [false, true]) {
+    const registry = portRegistry(device, interfaces, onChildDevices);
+    const context = await getDeviceContext(registry, device.id);
+    assert.equal(context.layout.modelKey, "UDR5GMAX");
+    assert.deepEqual(context.layout.rows, [[1, 2, 3]]);
+    const slots = mergeSpecialsWithLayout(context.layout, context.specialPorts, context.numberedPorts);
+    assert.deepEqual(slots.map(({ key, port, media, speed_entity }) => [key, port, media, speed_entity]), [
+      ["wan", 4, "rj45", "sensor.link_3"],
+      ["sfp_1", 5, "sfp_plus", "sensor.link_4"],
+    ]);
+  }
+});
+
 test("EF-Core binds each optical cage to its controller index without duplicating ports", async () => {
   const device = { ...registeredDevice, model: "UDMEA4B" };
   const portKeys = [...Array.from({ length: 15 }, (_, index) => index + 1), 19, 23, 27, 31];
