@@ -671,6 +671,6 @@ Thank you to everyone who has contributed to UniFi Device Card.
 | [@philslab-ninja](https://github.com/philslab-ninja) | Preserved PoE controls on named ports and added or corrected device model mappings. | v0.8.0 | [#214](https://github.com/bluenazgul/unifi-device-card/pull/214) |
 | [@philslab-ninja](https://github.com/philslab-ninja) | Improved front-panel layouts and card sizing in Sections views. | v0.8.0 | [#216](https://github.com/bluenazgul/unifi-device-card/pull/216) |
 | [@ADHI020905](https://github.com/ADHI020905) | Handled missing speed sensors when applying manual port sensor overrides. | v1.0.4 | [#317](https://github.com/bluenazgul/unifi-device-card/pull/317) |
-| [@raiton30](https://github.com/raiton30) | Added default confirmation before device reboots and PoE power cycles, with a per-card opt-out. | Unreleased | [#336](https://github.com/bluenazgul/unifi-device-card/pull/336) |
+| [@raiton30](https://github.com/raiton30) | Added default confirmation before device reboots and PoE power cycles, with a per-card opt-out. | v1.0.8 | [#336](https://github.com/bluenazgul/unifi-device-card/pull/336) |
 
 <!-- ha-marketplace:exclude-end -->
