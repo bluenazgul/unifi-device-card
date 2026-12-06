@@ -6,6 +6,10 @@
 
 - Ask for confirmation before device reboots and PoE power cycles by default. Allow an opt-out per card in the visual editor or YAML. Thanks to [@raiton30](https://github.com/raiton30) for [#336](https://github.com/bluenazgul/unifi-device-card/pull/336).
 
+### 🐛 Bug Fixes
+
+- Localize the Reboot and PoE Power Cycle buttons and confirmation prompts in Swedish, Danish, Norwegian, Finnish, Polish, and Czech.
+
 ### Documentation
 
 - See [Contributors](README.md#contributors) in the README for a list of community contributions and their pull requests.

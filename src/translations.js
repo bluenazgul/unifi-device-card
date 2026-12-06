@@ -1671,6 +1671,8 @@ const TRANSLATIONS = {
 
 TRANSLATIONS.sv = {
   ...TRANSLATIONS.en,
+  reboot: "Starta om",
+  power_cycle: "Bryt och återställ PoE-strömmen",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -1767,6 +1769,8 @@ TRANSLATIONS.sv = {
 
 TRANSLATIONS.da = {
   ...TRANSLATIONS.en,
+  reboot: "Genstart",
+  power_cycle: "Sluk og tænd for PoE",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -1863,6 +1867,8 @@ TRANSLATIONS.da = {
 
 TRANSLATIONS.no = {
   ...TRANSLATIONS.en,
+  reboot: "Start på nytt",
+  power_cycle: "Slå PoE av og på",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -1959,6 +1965,8 @@ TRANSLATIONS.no = {
 
 TRANSLATIONS.fi = {
   ...TRANSLATIONS.en,
+  reboot: "Käynnistä uudelleen",
+  power_cycle: "Katkaise ja palauta PoE-virta",
   ups_telemetry: "UPS-telemetria",
   power_telemetry: "SmartPower-telemetria",
   power_load: "AC-kuormitus",
@@ -2055,6 +2063,8 @@ TRANSLATIONS.fi = {
 
 TRANSLATIONS.pl = {
   ...TRANSLATIONS.en,
+  reboot: "Uruchom ponownie",
+  power_cycle: "Wyłącz i włącz zasilanie PoE",
   ups_telemetry: "Telemetria UPS",
   power_telemetry: "Telemetria SmartPower",
   power_load: "Obciążenie AC",
@@ -2151,6 +2161,8 @@ TRANSLATIONS.pl = {
 
 TRANSLATIONS.cs = {
   ...TRANSLATIONS.en,
+  reboot: "Restartovat",
+  power_cycle: "Vypnout a zapnout napájení PoE",
   ups_telemetry: "Telemetrie UPS",
   power_telemetry: "Telemetrie SmartPower",
   power_load: "Zatížení AC",
