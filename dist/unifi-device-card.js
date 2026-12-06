@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.7480d99 */
+/* UniFi Device Card 0.0.0-dev.c9ab1a8 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -6219,6 +6219,8 @@ var TRANSLATIONS = {
 };
 TRANSLATIONS.sv = {
   ...TRANSLATIONS.en,
+  reboot: "Starta om",
+  power_cycle: "Bryt och \xE5terst\xE4ll PoE-str\xF6mmen",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6314,6 +6316,8 @@ TRANSLATIONS.sv = {
 };
 TRANSLATIONS.da = {
   ...TRANSLATIONS.en,
+  reboot: "Genstart",
+  power_cycle: "Sluk og t\xE6nd for PoE",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6409,6 +6413,8 @@ TRANSLATIONS.da = {
 };
 TRANSLATIONS.no = {
   ...TRANSLATIONS.en,
+  reboot: "Start p\xE5 nytt",
+  power_cycle: "Sl\xE5 PoE av og p\xE5",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6504,6 +6510,8 @@ TRANSLATIONS.no = {
 };
 TRANSLATIONS.fi = {
   ...TRANSLATIONS.en,
+  reboot: "K\xE4ynnist\xE4 uudelleen",
+  power_cycle: "Katkaise ja palauta PoE-virta",
   ups_telemetry: "UPS-telemetria",
   power_telemetry: "SmartPower-telemetria",
   power_load: "AC-kuormitus",
@@ -6599,6 +6607,8 @@ TRANSLATIONS.fi = {
 };
 TRANSLATIONS.pl = {
   ...TRANSLATIONS.en,
+  reboot: "Uruchom ponownie",
+  power_cycle: "Wy\u0142\u0105cz i w\u0142\u0105cz zasilanie PoE",
   ups_telemetry: "Telemetria UPS",
   power_telemetry: "Telemetria SmartPower",
   power_load: "Obci\u0105\u017Cenie AC",
@@ -6694,6 +6704,8 @@ TRANSLATIONS.pl = {
 };
 TRANSLATIONS.cs = {
   ...TRANSLATIONS.en,
+  reboot: "Restartovat",
+  power_cycle: "Vypnout a zapnout nap\xE1jen\xED PoE",
   ups_telemetry: "Telemetrie UPS",
   power_telemetry: "Telemetrie SmartPower",
   power_load: "Zat\xED\u017Een\xED AC",
@@ -8603,7 +8615,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.7480d99";
+var VERSION = "0.0.0-dev.c9ab1a8";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
