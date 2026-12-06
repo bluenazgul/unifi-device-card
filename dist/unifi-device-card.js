@@ -1,4 +1,4 @@
-/* UniFi Device Card 1.0.7 */
+/* UniFi Device Card 0.0.0-dev.c9ab1a8 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -4691,6 +4691,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "First available outlet",
     editor_default_outlet_hint: "Used when dynamic outlet details are disabled. Names come from the UniFi Console through the integration.",
     editor_outlet_power_badges_text: "Show power readings on outlets",
+    confirm_restart_action: "{action}: {target}?",
+    editor_confirm_restart_actions_text: "Confirm before rebooting or power-cycling",
     editor_confirm_outlet_off_text: "Confirm before turning off an outlet",
     editor_confirm_outlet_off_hint: "Optional. Requests confirmation only when turning an outlet off.",
     editor_ups_telemetry_text: "Show UPS telemetry",
@@ -4953,6 +4955,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "Erster verf\xFCgbarer Ausgang",
     editor_default_outlet_hint: "Wird verwendet, wenn dynamische Outlet-Details deaktiviert sind. Die Namen stammen \xFCber die Integration aus der UniFi-Console.",
     editor_outlet_power_badges_text: "Leistungswerte direkt an den Ausg\xE4ngen anzeigen",
+    confirm_restart_action: "{action}: {target}?",
+    editor_confirm_restart_actions_text: "Neustart oder Power Cycle best\xE4tigen",
     editor_confirm_outlet_off_text: "Ausschalten eines Ausgangs best\xE4tigen",
     editor_confirm_outlet_off_hint: "Optional. Fragt nur beim Ausschalten eines Ausgangs nach einer Best\xE4tigung.",
     editor_ups_telemetry_text: "USV-Telemetrie anzeigen",
@@ -5215,6 +5219,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "Eerste beschikbare stopcontact",
     editor_default_outlet_hint: "Gebruikt als dynamische details uitstaan. Namen komen via de integratie uit de UniFi Console.",
     editor_outlet_power_badges_text: "Vermogen op stopcontacten tonen",
+    confirm_restart_action: "{action}: {target}?",
+    editor_confirm_restart_actions_text: "Bevestigen v\xF3\xF3r herstarten of uit- en inschakelen",
     editor_confirm_outlet_off_text: "Bevestigen voor uitschakelen van een stopcontact",
     editor_confirm_outlet_off_hint: "Optioneel. Vraagt alleen om bevestiging bij uitschakelen.",
     editor_ups_telemetry_text: "UPS-telemetrie tonen",
@@ -5474,6 +5480,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "Premi\xE8re prise disponible",
     editor_default_outlet_hint: "Utilis\xE9e lorsque les d\xE9tails dynamiques sont d\xE9sactiv\xE9s. Les noms proviennent de la console UniFi via l\u2019int\xE9gration.",
     editor_outlet_power_badges_text: "Afficher la puissance sur les prises",
+    confirm_restart_action: "{action} \xAB {target} \xBB ?",
+    editor_confirm_restart_actions_text: "Confirmer avant un red\xE9marrage ou un red\xE9marrage PoE",
     editor_confirm_outlet_off_text: "Confirmer avant de d\xE9sactiver une prise",
     editor_confirm_outlet_off_hint: "Facultatif. Demande confirmation uniquement lors de la d\xE9sactivation.",
     editor_ups_telemetry_text: "Afficher la t\xE9l\xE9m\xE9trie de l\u2019onduleur",
@@ -5733,6 +5741,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "Primera toma disponible",
     editor_default_outlet_hint: "Se usa con los detalles din\xE1micos desactivados. Los nombres proceden de la consola UniFi a trav\xE9s de la integraci\xF3n.",
     editor_outlet_power_badges_text: "Mostrar potencia en las tomas",
+    confirm_restart_action: "\xBF{action}: {target}?",
+    editor_confirm_restart_actions_text: "Confirmar antes de reiniciar o apagar y volver a encender",
     editor_confirm_outlet_off_text: "Confirmar antes de apagar una toma",
     editor_confirm_outlet_off_hint: "Opcional. Solo solicita confirmaci\xF3n al apagar.",
     editor_ups_telemetry_text: "Mostrar telemetr\xEDa del SAI",
@@ -5992,6 +6002,8 @@ var TRANSLATIONS = {
     editor_default_outlet_first: "Prima presa disponibile",
     editor_default_outlet_hint: "Usata con i dettagli dinamici disattivati. I nomi provengono dalla console UniFi tramite l\u2019integrazione.",
     editor_outlet_power_badges_text: "Mostra la potenza sulle prese",
+    confirm_restart_action: "{action}: {target}?",
+    editor_confirm_restart_actions_text: "Conferma prima di riavviare o spegnere e riaccendere",
     editor_confirm_outlet_off_text: "Conferma prima di disattivare una presa",
     editor_confirm_outlet_off_hint: "Facoltativo. Richiede conferma solo quando si disattiva una presa.",
     editor_ups_telemetry_text: "Mostra telemetria UPS",
@@ -6207,6 +6219,8 @@ var TRANSLATIONS = {
 };
 TRANSLATIONS.sv = {
   ...TRANSLATIONS.en,
+  reboot: "Starta om",
+  power_cycle: "Bryt och \xE5terst\xE4ll PoE-str\xF6mmen",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6242,6 +6256,8 @@ TRANSLATIONS.sv = {
   editor_default_outlet_first: "F\xF6rsta tillg\xE4ngliga uttaget",
   editor_default_outlet_hint: "Anv\xE4nds n\xE4r dynamiska detaljer \xE4r avst\xE4ngda. Namnen kommer fr\xE5n UniFi Console via integrationen.",
   editor_outlet_power_badges_text: "Visa effekt p\xE5 uttagen",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Bekr\xE4fta f\xF6re omstart eller str\xF6mcykel",
   editor_confirm_outlet_off_text: "Bekr\xE4fta innan ett uttag st\xE4ngs av",
   editor_confirm_outlet_off_hint: "Valfritt. Beg\xE4r endast bekr\xE4ftelse n\xE4r ett uttag st\xE4ngs av.",
   editor_ups_telemetry_text: "Visa UPS-telemetri",
@@ -6300,6 +6316,8 @@ TRANSLATIONS.sv = {
 };
 TRANSLATIONS.da = {
   ...TRANSLATIONS.en,
+  reboot: "Genstart",
+  power_cycle: "Sluk og t\xE6nd for PoE",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6335,6 +6353,8 @@ TRANSLATIONS.da = {
   editor_default_outlet_first: "F\xF8rste tilg\xE6ngelige udgang",
   editor_default_outlet_hint: "Bruges, n\xE5r dynamiske detaljer er sl\xE5et fra. Navne kommer fra UniFi Console via integrationen.",
   editor_outlet_power_badges_text: "Vis effekt p\xE5 udgangene",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Bekr\xE6ft f\xF8r genstart eller afbrydelse og genindkobling af str\xF8mmen",
   editor_confirm_outlet_off_text: "Bekr\xE6ft f\xF8r en udgang slukkes",
   editor_confirm_outlet_off_hint: "Valgfrit. Beder kun om bekr\xE6ftelse, n\xE5r en udgang slukkes.",
   editor_ups_telemetry_text: "Vis UPS-telemetri",
@@ -6393,6 +6413,8 @@ TRANSLATIONS.da = {
 };
 TRANSLATIONS.no = {
   ...TRANSLATIONS.en,
+  reboot: "Start p\xE5 nytt",
+  power_cycle: "Sl\xE5 PoE av og p\xE5",
   ups_telemetry: "UPS-telemetri",
   power_telemetry: "SmartPower-telemetri",
   power_load: "AC-belastning",
@@ -6428,6 +6450,8 @@ TRANSLATIONS.no = {
   editor_default_outlet_first: "F\xF8rste tilgjengelige uttak",
   editor_default_outlet_hint: "Brukes n\xE5r dynamiske detaljer er av. Navnene kommer fra UniFi Console via integrasjonen.",
   editor_outlet_power_badges_text: "Vis effekt p\xE5 uttakene",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Bekreft f\xF8r omstart eller av- og p\xE5slag",
   editor_confirm_outlet_off_text: "Bekreft f\xF8r et uttak sl\xE5s av",
   editor_confirm_outlet_off_hint: "Valgfritt. Ber bare om bekreftelse n\xE5r et uttak sl\xE5s av.",
   editor_ups_telemetry_text: "Vis UPS-telemetri",
@@ -6486,6 +6510,8 @@ TRANSLATIONS.no = {
 };
 TRANSLATIONS.fi = {
   ...TRANSLATIONS.en,
+  reboot: "K\xE4ynnist\xE4 uudelleen",
+  power_cycle: "Katkaise ja palauta PoE-virta",
   ups_telemetry: "UPS-telemetria",
   power_telemetry: "SmartPower-telemetria",
   power_load: "AC-kuormitus",
@@ -6521,6 +6547,8 @@ TRANSLATIONS.fi = {
   editor_default_outlet_first: "Ensimm\xE4inen saatavilla oleva pistorasia",
   editor_default_outlet_hint: "K\xE4ytet\xE4\xE4n, kun dynaamiset tiedot ovat pois k\xE4yt\xF6st\xE4. Nimet tulevat UniFi Consolesta integraation kautta.",
   editor_outlet_power_badges_text: "N\xE4yt\xE4 teho pistorasioissa",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Vahvista ennen uudelleenk\xE4ynnistyst\xE4 tai virran katkaisua ja palautusta",
   editor_confirm_outlet_off_text: "Vahvista ennen pistorasian sammuttamista",
   editor_confirm_outlet_off_hint: "Valinnainen. Pyyt\xE4\xE4 vahvistusta vain sammutettaessa.",
   editor_ups_telemetry_text: "N\xE4yt\xE4 UPS-telemetria",
@@ -6579,6 +6607,8 @@ TRANSLATIONS.fi = {
 };
 TRANSLATIONS.pl = {
   ...TRANSLATIONS.en,
+  reboot: "Uruchom ponownie",
+  power_cycle: "Wy\u0142\u0105cz i w\u0142\u0105cz zasilanie PoE",
   ups_telemetry: "Telemetria UPS",
   power_telemetry: "Telemetria SmartPower",
   power_load: "Obci\u0105\u017Cenie AC",
@@ -6614,6 +6644,8 @@ TRANSLATIONS.pl = {
   editor_default_outlet_first: "Pierwsze dost\u0119pne gniazdo",
   editor_default_outlet_hint: "U\u017Cywane przy wy\u0142\u0105czonych dynamicznych szczeg\xF3\u0142ach. Nazwy pochodz\u0105 z konsoli UniFi przez integracj\u0119.",
   editor_outlet_power_badges_text: "Poka\u017C moc na gniazdach",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Potwierd\u017A przed ponownym uruchomieniem albo wy\u0142\u0105czeniem i w\u0142\u0105czeniem zasilania",
   editor_confirm_outlet_off_text: "Potwierd\u017A przed wy\u0142\u0105czeniem gniazda",
   editor_confirm_outlet_off_hint: "Opcjonalne. Prosi o potwierdzenie tylko przy wy\u0142\u0105czaniu.",
   editor_ups_telemetry_text: "Poka\u017C telemetri\u0119 UPS",
@@ -6672,6 +6704,8 @@ TRANSLATIONS.pl = {
 };
 TRANSLATIONS.cs = {
   ...TRANSLATIONS.en,
+  reboot: "Restartovat",
+  power_cycle: "Vypnout a zapnout nap\xE1jen\xED PoE",
   ups_telemetry: "Telemetrie UPS",
   power_telemetry: "Telemetrie SmartPower",
   power_load: "Zat\xED\u017Een\xED AC",
@@ -6707,6 +6741,8 @@ TRANSLATIONS.cs = {
   editor_default_outlet_first: "Prvn\xED dostupn\xE1 z\xE1suvka",
   editor_default_outlet_hint: "Pou\u017E\xEDv\xE1 se p\u0159i vypnut\xFDch dynamick\xFDch podrobnostech. N\xE1zvy poch\xE1zej\xED z UniFi Console p\u0159es integraci.",
   editor_outlet_power_badges_text: "Zobrazit v\xFDkon na z\xE1suvk\xE1ch",
+  confirm_restart_action: "{action}: {target}?",
+  editor_confirm_restart_actions_text: "Potvrdit p\u0159ed restartem nebo vypnut\xEDm a zapnut\xEDm nap\xE1jen\xED",
   editor_confirm_outlet_off_text: "Potvrdit p\u0159ed vypnut\xEDm z\xE1suvky",
   editor_confirm_outlet_off_hint: "Voliteln\xE9. Po\u017Eaduje potvrzen\xED pouze p\u0159i vypnut\xED.",
   editor_ups_telemetry_text: "Zobrazit telemetrii UPS",
@@ -7362,6 +7398,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
     if (next.confirm_outlet_off !== true) delete next.confirm_outlet_off;
+    if (next.confirm_restart_actions !== false) delete next.confirm_restart_actions;
     const defaultOutlet = normalizeDefaultOutlet(next.default_outlet);
     if (defaultOutlet) next.default_outlet = defaultOutlet;
     else delete next.default_outlet;
@@ -8203,6 +8240,13 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
 
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="confirm_restart_actions" type="checkbox" ${this._config?.confirm_restart_actions !== false ? "checked" : ""}>
+            <span>${escapeHtml(this._t("editor_confirm_restart_actions_text"))}</span>
+          </label>
+        </div>
+
         ${isUpsDevice ? `<div class="field">
           <label>${escapeHtml(this._t("editor_ups_layout_label"))}</label>
           <select id="ups_layout">
@@ -8486,7 +8530,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     `;
     this.shadowRoot.getElementById("device_id")?.addEventListener("change", (ev) => this._onDeviceChange(ev));
     this.shadowRoot.getElementById("show_name")?.addEventListener("change", (ev) => this._onShowNameChange(ev));
-    for (const key of ["show_header", "show_header_button", "show_panel_label"]) {
+    for (const key of ["show_header", "show_header_button", "show_panel_label", "confirm_restart_actions"]) {
       this.shadowRoot.getElementById(key)?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? void 0 : false }));
     }
     this.shadowRoot.getElementById("show_telemetry")?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
@@ -8571,7 +8615,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "1.0.7";
+var VERSION = "0.0.0-dev.c9ab1a8";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -9696,8 +9740,13 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._log("debug", "toggle entity", entityId);
     await this._hass.callService(domain, "toggle", { entity_id: entityId });
   }
-  async _pressButton(entityId) {
+  async _pressButton(entityId, action) {
     if (!entityId || !this._hass) return;
+    if (this._config?.confirm_restart_actions !== false) {
+      const target = this._hass.states?.[entityId]?.attributes?.friendly_name || entityId;
+      const message = this._t("confirm_restart_action").replace("{action}", () => this._t(action)).replace("{target}", () => target);
+      if (!window.confirm(message)) return;
+    }
     this._log("debug", "press button", entityId);
     await this._hass.callService("button", "press", { entity_id: entityId });
   }
@@ -12519,8 +12568,8 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
       this._toggleEntity(target.dataset.entity);
     });
     this.shadowRoot.querySelector("[data-action='toggle-poe']")?.addEventListener("click", (e) => this._toggleEntity(e.currentTarget.dataset.entity));
-    this.shadowRoot.querySelector("[data-action='power-cycle']")?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity));
-    this.shadowRoot.querySelector("[data-action='reboot-device']")?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity));
+    this.shadowRoot.querySelector("[data-action='power-cycle']")?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity, "power_cycle"));
+    this.shadowRoot.querySelector("[data-action='reboot-device']")?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity, "reboot"));
   }
   _renderPanelAndDetail() {
     if (this._ctx?.type === "power_distribution") {
@@ -12820,8 +12869,8 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
       this._toggleEntity(target.dataset.entity);
     });
     this.shadowRoot.querySelector("[data-action='toggle-poe']")?.addEventListener("click", (e) => this._toggleEntity(e.currentTarget.dataset.entity));
-    this.shadowRoot.querySelector("[data-action='power-cycle']")?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity));
-    this.shadowRoot.querySelector("[data-action='reboot-device']")?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity));
+    this.shadowRoot.querySelector("[data-action='power-cycle']")?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity, "power_cycle"));
+    this.shadowRoot.querySelector("[data-action='reboot-device']")?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity, "reboot"));
   }
   _renderHeader(info, actions, actionsClass = "header-actions") {
     info = info.trim();
