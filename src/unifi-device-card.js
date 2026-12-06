@@ -1497,8 +1497,15 @@ class UnifiDeviceCard extends HTMLElement {
     await this._hass.callService(domain, "toggle", { entity_id: entityId });
   }
 
-  async _pressButton(entityId) {
+  async _pressButton(entityId, action) {
     if (!entityId || !this._hass) return;
+    if (this._config?.confirm_restart_actions !== false) {
+      const target = this._hass.states?.[entityId]?.attributes?.friendly_name || entityId;
+      const message = this._t("confirm_restart_action")
+        .replace("{action}", () => this._t(action))
+        .replace("{target}", () => target);
+      if (!window.confirm(message)) return;
+    }
     this._log("debug", "press button", entityId);
     await this._hass.callService("button", "press", { entity_id: entityId });
   }
@@ -4436,9 +4443,9 @@ class UnifiDeviceCard extends HTMLElement {
     this.shadowRoot.querySelector("[data-action='toggle-poe']")
       ?.addEventListener("click", (e) => this._toggleEntity(e.currentTarget.dataset.entity));
     this.shadowRoot.querySelector("[data-action='power-cycle']")
-      ?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity));
+      ?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity, "power_cycle"));
     this.shadowRoot.querySelector("[data-action='reboot-device']")
-      ?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity));
+      ?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity, "reboot"));
   }
 
   _renderPanelAndDetail() {
@@ -4789,10 +4796,10 @@ class UnifiDeviceCard extends HTMLElement {
       ?.addEventListener("click", (e) => this._toggleEntity(e.currentTarget.dataset.entity));
 
     this.shadowRoot.querySelector("[data-action='power-cycle']")
-      ?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity));
+      ?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity, "power_cycle"));
 
     this.shadowRoot.querySelector("[data-action='reboot-device']")
-      ?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity));
+      ?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity, "reboot"));
   }
 
   _renderHeader(info, actions, actionsClass = "header-actions") {

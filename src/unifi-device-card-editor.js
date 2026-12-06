@@ -553,6 +553,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
     if (next.confirm_outlet_off !== true) delete next.confirm_outlet_off;
+    if (next.confirm_restart_actions !== false) delete next.confirm_restart_actions;
     const defaultOutlet = normalizeDefaultOutlet(next.default_outlet);
     if (defaultOutlet) next.default_outlet = defaultOutlet;
     else delete next.default_outlet;
@@ -1549,6 +1550,13 @@ class UnifiDeviceCardEditor extends HTMLElement {
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
 
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="confirm_restart_actions" type="checkbox" ${this._config?.confirm_restart_actions !== false ? "checked" : ""}>
+            <span>${escapeHtml(this._t("editor_confirm_restart_actions_text"))}</span>
+          </label>
+        </div>
+
         ${isUpsDevice ? `<div class="field">
           <label>${escapeHtml(this._t("editor_ups_layout_label"))}</label>
           <select id="ups_layout">
@@ -1840,7 +1848,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
     this.shadowRoot.getElementById("show_name")
       ?.addEventListener("change", (ev) => this._onShowNameChange(ev));
-    for (const key of ["show_header", "show_header_button", "show_panel_label"]) {
+    for (const key of ["show_header", "show_header_button", "show_panel_label", "confirm_restart_actions"]) {
       this.shadowRoot.getElementById(key)
         ?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? undefined : false }));
     }

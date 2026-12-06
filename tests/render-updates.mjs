@@ -64,6 +64,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
       { entity_id: `switch.port_${port}`, unique_id: `port-${mac}_${port}`, translation_key: "port_control" },
     ]),
     { entity_id: "switch.port_1_poe", unique_id: `poe-${mac}_1` },
+    { entity_id: "button.port_1_power_cycle", unique_id: `power_cycle-${mac}_1`, translation_key: "power_cycle" },
     { entity_id: "sensor.cpu", unique_id: `cpu_utilization-${mac}`, translation_key: "cpu_utilization" },
     { entity_id: "sensor.cpu_fallback", unique_id: `cpu_usage-${mac}`, translation_key: "cpu_usage" },
     ...["memory_utilization", "cpu_temperature", "temperature"].map((key) => ({
@@ -85,7 +86,8 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
     "sensor.diagnostic": state(1),
     "sensor.room_temperature": state(20),
     "light.led": state("on"),
-    "button.reboot": state("unknown"),
+    "button.reboot": state("unknown", { friendly_name: "Office Gateway" }),
+    "button.port_1_power_cycle": state("unknown"),
     "switch.port_1_poe": state("off"),
     ...Object.fromEntries([1, 2].flatMap((port) => [
       [`sensor.port_${port}_link_speed`, state("1 Gbps", { unit_of_measurement: "Gbps" })],
@@ -519,6 +521,60 @@ test("background refresh preserves content, selection and current sensor values"
   card._contextLoadedAt = 0;
   await card._ensureLoaded();
   assert.equal(card.shadowRoot.writes.length, afterUpdate, "idle refresh must retain the DOM too");
+});
+
+for (const [action, label, entityId, target] of [
+  ["reboot-device", "Reboot", "button.reboot", "Office Gateway"],
+  ["power-cycle", "Power Cycle", "button.port_1_power_cycle", "button.port_1_power_cycle"],
+]) {
+  test(`${label} confirms by default and supports an explicit opt-out`, async (t) => {
+    const { card, calls } = await fixture("USW48P");
+    const selector = `[data-action="${action}"]`;
+    if (action === "power-cycle") card.shadowRoot.querySelector('[data-key="port-1"]').click();
+    const prompts = [];
+    let accepted = false;
+    t.mock.method(window, "confirm", (message) => {
+      prompts.push(message);
+      return accepted;
+    });
+
+    card.shadowRoot.querySelector(selector).click();
+    assert.deepEqual(prompts, [`${label}: ${target}?`]);
+    assert.deepEqual(calls, [], "cancellation must prevent the service call");
+
+    accepted = true;
+    card.shadowRoot.querySelector(selector).click();
+    const expectedCall = ["button", "press", { entity_id: entityId }];
+    assert.deepEqual(calls, [expectedCall], "one acceptance must make one call to the intended entity");
+
+    card.setConfig({ ...card._config, confirm_restart_actions: false });
+    accepted = false;
+    card.shadowRoot.querySelector(selector).click();
+    assert.equal(prompts.length, 2, "the opt-out skips confirmation");
+    assert.deepEqual(calls, [expectedCall, expectedCall]);
+  });
+}
+
+test("the editor persists only an explicit restart confirmation opt-out", () => {
+  const editor = new Editor();
+  editor._config = { device_id: "device" };
+  editor._dispatchConfig = (config) => {
+    editor._config = config;
+    editor._render();
+  };
+  editor._render();
+  const checkbox = () => editor.shadowRoot.getElementById("confirm_restart_actions");
+  assert.equal(checkbox().hasAttribute("checked"), true);
+
+  checkbox().checked = false;
+  checkbox().dispatchEvent(new window.Event("change"));
+  assert.equal(editor._config.confirm_restart_actions, false);
+  assert.equal(checkbox().hasAttribute("checked"), false);
+
+  checkbox().checked = true;
+  checkbox().dispatchEvent(new window.Event("change"));
+  assert.equal(Object.hasOwn(editor._config, "confirm_restart_actions"), false);
+  assert.equal(checkbox().hasAttribute("checked"), true);
 });
 
 test("preserved controls bind once and use the latest context and hass", async () => {

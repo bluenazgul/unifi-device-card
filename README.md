@@ -287,6 +287,7 @@ Unset options use the defaults below. Model-specific settings take effect only w
 
 | Key | Type | Default | Description |
 |---|---|---|---|
+| `confirm_restart_actions` | boolean | `true` | Ask for confirmation before Reboot and PoE Power Cycle. Set to `false` in YAML or turn off the setting in the visual editor to skip the prompt. |
 | `dynamic_port_details` | boolean | `false` | Network port details, including UPS management ports: starts without a selected port, shows details after a port click, and hides them when that port is clicked again. |
 | `default_uplink_port` | string | unset | Switch/Gateway and compatible In-Wall AP port sections: initial detail port behavior. Leave unset for the existing first-port behavior, use `auto` to prefer an active selectable port, or copy a selectable port key from the editor (for example `sfp_1` or `uplink`; keys depend on the model). Ignored while dynamic port details are enabled. Switches and gateways restrict choices to designated uplinks. |
 | `port_name` | object | `{}` | YAML-only port-number-to-name mapping for tooltips and detail headings. Front-panel port numbers remain unchanged. |
