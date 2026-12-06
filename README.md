@@ -4,7 +4,7 @@ A Home Assistant Lovelace custom card for UniFi switches, gateways, access point
 
 Add the card, pick a device, and configure common settings in the visual editor. YAML provides additional overrides for port names, LAG badges, link colors, and sensor mappings.
 
-[Requirements](#requirements) · <!-- ha-marketplace:exclude-start -->[Installation](#installation) · <!-- ha-marketplace:exclude-end -->[Usage and YAML examples](#usage-and-yaml-examples) · [Configuration options](#configuration-options) · [Supported devices](#supported-devices) · [Troubleshooting](#troubleshooting) · [Screenshots](#screenshots)<!-- ha-marketplace:exclude-start --> · [Development](#development)<!-- ha-marketplace:exclude-end -->
+[Requirements](#requirements) · <!-- ha-marketplace:exclude-start -->[Installation](#installation) · <!-- ha-marketplace:exclude-end -->[Usage and YAML examples](#usage-and-yaml-examples) · [Configuration options](#configuration-options) · [Supported devices](#supported-devices) · [Troubleshooting](#troubleshooting) · [Screenshots](#screenshots)<!-- ha-marketplace:exclude-start --> · [Development](#development) · [Contributors](#contributors)<!-- ha-marketplace:exclude-end -->
 
 ## Features
 
@@ -654,3 +654,23 @@ If you like this project and want to support my work, you can donate via PayPal 
 </a>
 
 <a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
+<!-- ha-marketplace:exclude-start -->
+
+## Contributors
+
+Thank you to everyone who has contributed to UniFi Device Card.
+
+| Contributor | Contribution | First release | Pull request |
+|---|---|---|---|
+| [@thewolf-oz](https://github.com/thewolf-oz) | Added device definitions for the USW Pro 48 PoE, Dream Router, and USW Flex 2.5G 5. Updated the UCG Ultra, UCG Fiber, and USW Ultra definitions. | v0.3.0 | [#9](https://github.com/bluenazgul/unifi-device-card/pull/9) |
+| [@DAE51D](https://github.com/DAE51D) | Normalized link-speed units and dimmed inactive ports. | v0.5.3 | [#70](https://github.com/bluenazgul/unifi-device-card/pull/70) |
+| [@DAE51D](https://github.com/DAE51D) | Fixed telemetry mapping for named ports and improved SFP and PoE behavior. | v0.5.7 | [#93](https://github.com/bluenazgul/unifi-device-card/pull/93) |
+| [@DAE51D](https://github.com/DAE51D) | Stabilized SFP link status and respected explicit port row layouts. | v0.6.1 | [#125](https://github.com/bluenazgul/unifi-device-card/pull/125) |
+| [@DAE51D](https://github.com/DAE51D) | Cleared stale SFP link status when the speed sensor is missing or unavailable. | v0.6.2 | [#130](https://github.com/bluenazgul/unifi-device-card/pull/130) |
+| [@philslab-ninja](https://github.com/philslab-ninja) | Preserved PoE controls on named ports and added or corrected device model mappings. | v0.8.0 | [#214](https://github.com/bluenazgul/unifi-device-card/pull/214) |
+| [@philslab-ninja](https://github.com/philslab-ninja) | Improved front-panel layouts and card sizing in Sections views. | v0.8.0 | [#216](https://github.com/bluenazgul/unifi-device-card/pull/216) |
+| [@ADHI020905](https://github.com/ADHI020905) | Handled missing speed sensors when applying manual port sensor overrides. | v1.0.4 | [#317](https://github.com/bluenazgul/unifi-device-card/pull/317) |
+| [@raiton30](https://github.com/raiton30) | Added default confirmation before device reboots and PoE power cycles, with a per-card opt-out. | Unreleased | [#336](https://github.com/bluenazgul/unifi-device-card/pull/336) |
+
+<!-- ha-marketplace:exclude-end -->
