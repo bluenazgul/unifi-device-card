@@ -6,6 +6,10 @@
 
 - Ask for confirmation before device reboots and PoE power cycles by default. Allow an opt-out per card in the visual editor or YAML. Thanks to [@raiton30](https://github.com/raiton30) for [#336](https://github.com/bluenazgul/unifi-device-card/pull/336).
 
+### Documentation
+
+- See [Contributors](README.md#contributors) in the README for a list of community contributions and their pull requests.
+
 ### ✨ Hints
 
 If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
