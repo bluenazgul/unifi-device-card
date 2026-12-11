@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.308e39b */
+/* UniFi Device Card 0.0.0-dev.4b54869 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -2399,7 +2399,11 @@ function fromModel(model) {
   if (startsWithAny(model, AP_MODEL_PREFIXES)) return "access_point";
   return null;
 }
+function isUnifiWlan(device) {
+  return normalizeModel(device?.model) === "UNIFIWLAN";
+}
 function classifyDeviceType(identity, capabilities, entities = [], device = null) {
+  if (isUnifiWlan(device ?? identity)) return "unknown";
   if (identity?.is_child_device || identity?.parent_device_id || device?.parent_device_id) {
     return "unknown";
   }
@@ -2655,6 +2659,7 @@ async function safeCallWS(hass, msg, fallback = []) {
   }
 }
 var REGISTRY_CACHE_TTL = 3e4;
+var REGISTRY_RETRY_INTERVALS = [5e3, 1e4, 2e4, 3e4];
 var _registryCache = /* @__PURE__ */ new WeakMap();
 var _registryInflight = /* @__PURE__ */ new WeakMap();
 var DEVICE_CONTEXT_CACHE_TTL = 3e4;
@@ -2672,10 +2677,6 @@ function getDeviceContextCacheKey(deviceId, cardConfig) {
 function getContextCacheStore(map, hass) {
   if (!map.has(hass)) map.set(hass, /* @__PURE__ */ new Map());
   return map.get(hass);
-}
-function flattenEntitiesByDevice(map) {
-  if (!map || typeof map.values !== "function") return [];
-  return Array.from(map.values()).flat();
 }
 function groupEntitiesByDevice(entities) {
   const grouped = /* @__PURE__ */ new Map();
@@ -2709,44 +2710,68 @@ function getDeviceEntities(deviceId, entitiesByDevice, childrenByParent) {
     ...children.flatMap((child) => (entitiesByDevice.get(child.id) || []).filter((entity) => entity.platform === "unifi").map((entity) => ({ ...entity, child_device_name: child.name })))
   ];
 }
-async function getAllData(hass) {
-  const now = Date.now();
-  const cached = _registryCache.get(hass);
-  if (cached && now - cached.ts < REGISTRY_CACHE_TTL) {
-    return cached.data;
+function registryScope(hass) {
+  return hass.connection ?? hass;
+}
+async function loadRegistryList(hass, type, previous) {
+  if (previous && Date.now() < previous.expiresAt) return previous;
+  const result = await safeCallWS(hass, { type }, null);
+  if (Array.isArray(result)) {
+    return { items: result, expiresAt: Date.now() + REGISTRY_CACHE_TTL, failures: 0 };
   }
-  const inflight = _registryInflight.get(hass);
+  const failures = Math.min((previous?.failures ?? 0) + 1, REGISTRY_RETRY_INTERVALS.length);
+  return {
+    items: previous?.items ?? [],
+    expiresAt: Date.now() + REGISTRY_RETRY_INTERVALS[failures - 1],
+    failures
+  };
+}
+async function getAllData(hass) {
+  return (await getRegistrySnapshot(hass)).data;
+}
+async function getRegistrySnapshot(hass) {
+  const scope = registryScope(hass);
+  const now = Date.now();
+  const cached = _registryCache.get(scope);
+  if (cached && now < cached.expiresAt) {
+    return cached;
+  }
+  const inflight = _registryInflight.get(scope);
   if (inflight) return inflight;
   const promise = (async () => {
-    const fallbackDevices = cached?.data?.devices || [];
-    const fallbackEntities = flattenEntitiesByDevice(
-      cached?.data?.allEntitiesByDevice || cached?.data?.entitiesByDevice
-    );
-    const fallbackConfigEntries = cached?.data?.configEntries || [];
-    const [devices, rawEntities, configEntries] = await Promise.all([
-      safeCallWS(hass, { type: "config/device_registry/list" }, fallbackDevices),
-      safeCallWS(hass, { type: "config/entity_registry/list" }, fallbackEntities),
-      safeCallWS(hass, { type: "config/config_entries" }, fallbackConfigEntries)
+    const [deviceList, entityList, entryList] = await Promise.all([
+      loadRegistryList(hass, "config/device_registry/list", cached?.deviceList),
+      loadRegistryList(hass, "config/entity_registry/list", cached?.entityList),
+      loadRegistryList(hass, "config_entries/get", cached?.entryList)
     ]);
-    const allEntities = rawEntities || [];
+    const devices = deviceList.items;
+    const allEntities = entityList.items;
     const entities = allEntities.filter((e) => !e.disabled_by && !e.hidden_by);
     const data = {
-      devices: devices || [],
+      devices,
       entitiesByDevice: groupEntitiesByDevice(entities),
       allEntitiesByDevice: groupEntitiesByDevice(allEntities),
-      childrenByParent: groupUnifiChildrenByParent(devices || []),
-      configEntries: configEntries || []
+      childrenByParent: groupUnifiChildrenByParent(devices),
+      configEntries: entryList.items
     };
-    if ((data.devices?.length || 0) > 0 || entities.length > 0) {
-      _registryCache.set(hass, { ts: Date.now(), data });
-    }
-    return data;
+    const lists = [deviceList, entityList, entryList];
+    const failures = lists.filter((list) => list.failures > 0);
+    const snapshot = {
+      data,
+      deviceList,
+      entityList,
+      entryList,
+      expiresAt: Math.min(...lists.map((list) => list.expiresAt)),
+      retryAt: failures.length ? Math.min(...failures.map((list) => list.expiresAt)) : 0
+    };
+    _registryCache.set(scope, snapshot);
+    return snapshot;
   })();
-  _registryInflight.set(hass, promise);
+  _registryInflight.set(scope, promise);
   try {
     return await promise;
   } finally {
-    _registryInflight.delete(hass);
+    _registryInflight.delete(scope);
   }
 }
 function isUnifiDevice(device, unifiEntryIds, entities) {
@@ -3344,9 +3369,10 @@ function getDeviceRebootEntity(entities) {
   }
   return null;
 }
-async function getUnifiDevices(hass, cardConfig = null) {
-  if (cardConfig?.fake_device === true) return getFakeDevices();
-  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
+async function loadUnifiDevices(hass, cardConfig = null) {
+  if (cardConfig?.fake_device === true) return { devices: getFakeDevices(), retryAt: 0 };
+  const { data, retryAt } = await getRegistrySnapshot(hass);
+  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = data;
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
   const results = [];
   for (const device of devices || []) {
@@ -3364,9 +3390,10 @@ async function getUnifiDevices(hass, cardConfig = null) {
       type
     });
   }
-  return results.sort(
+  results.sort(
     (a, b) => a.name.localeCompare(b.name, void 0, { sensitivity: "base" })
   );
+  return { devices: results, retryAt };
 }
 var PORT_WARNING_TYPES = {
   port_control: "port_switch",
@@ -3412,22 +3439,9 @@ function classifyRelevantEntityType(entity) {
   return null;
 }
 async function getRelevantEntityWarningsForDevice(hass, deviceId) {
-  const cached = _registryCache.get(hass)?.data;
-  const [devices, allEntities] = await Promise.all([
-    safeCallWS(hass, { type: "config/device_registry/list" }, cached?.devices || []),
-    safeCallWS(
-      hass,
-      { type: "config/entity_registry/list" },
-      flattenEntitiesByDevice(cached?.allEntitiesByDevice || cached?.entitiesByDevice)
-    )
-  ]);
-  const device = (devices || []).find((d) => d.id === deviceId);
-  if (!device) return null;
-  const allForDevice = getDeviceEntities(
-    deviceId,
-    groupEntitiesByDevice(allEntities || []),
-    groupUnifiChildrenByParent(devices)
-  );
+  const { devices, allEntitiesByDevice, childrenByParent } = await getAllData(hass);
+  if (!devices.some((device) => device.id === deviceId)) return null;
+  const allForDevice = getDeviceEntities(deviceId, allEntitiesByDevice, childrenByParent);
   const disabled = {
     port_switch: [],
     poe_switch: [],
@@ -4052,7 +4066,7 @@ function filterPortsByLayout(discoveredPorts, layout) {
   if (!allowed.size) return discoveredPorts;
   return discoveredPorts.filter((port) => allowed.has(port.port));
 }
-async function buildDeviceContext(hass, deviceId, cardConfig = null) {
+async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
   const isFakeDevice = String(deviceId).startsWith("fake:");
   if (cardConfig?.fake_device === true && !isFakeDevice) return null;
   if (isFakeDevice) {
@@ -4120,7 +4134,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
       fake_device: true
     };
   }
-  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
+  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = registry;
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
   const device = devices.find((d) => d.id === deviceId);
   if (!device) return null;
@@ -4210,27 +4224,31 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     numberedPorts
   };
 }
-async function getDeviceContext(hass, deviceId, cardConfig = null) {
-  if (!hass || !deviceId) return null;
+async function loadDeviceContext(hass, deviceId, cardConfig = null) {
+  if (!hass || !deviceId) return { context: null, retryAt: 0 };
   const cacheKey = getDeviceContextCacheKey(deviceId, cardConfig);
-  const now = Date.now();
   const cacheStore = getContextCacheStore(_deviceContextCache, hass);
   const cached = cacheStore.get(cacheKey);
-  if (cached && now - cached.ts < DEVICE_CONTEXT_CACHE_TTL) {
-    return cached.data;
-  }
+  if (cached && Date.now() < cached.expiresAt) return cached.result;
   const inflightStore = getContextCacheStore(_deviceContextInflight, hass);
-  if (inflightStore.has(cacheKey)) {
-    return inflightStore.get(cacheKey);
-  }
-  const promise = buildDeviceContext(hass, deviceId, cardConfig);
+  if (inflightStore.has(cacheKey)) return inflightStore.get(cacheKey);
+  const promise = (async () => {
+    const fake = cardConfig?.fake_device === true || String(deviceId).startsWith("fake:");
+    const snapshot = fake ? null : await getRegistrySnapshot(hass);
+    const context = await buildDeviceContext(hass, deviceId, cardConfig, snapshot?.data);
+    const retryAt = snapshot?.retryAt ?? 0;
+    const result = { context, retryAt };
+    if (context && !retryAt) {
+      cacheStore.set(cacheKey, {
+        expiresAt: snapshot?.expiresAt ?? Date.now() + DEVICE_CONTEXT_CACHE_TTL,
+        result
+      });
+    }
+    return result;
+  })();
   inflightStore.set(cacheKey, promise);
   try {
-    const data = await promise;
-    if (data) {
-      cacheStore.set(cacheKey, { ts: Date.now(), data });
-    }
-    return data;
+    return await promise;
   } finally {
     inflightStore.delete(cacheKey);
   }
@@ -7151,6 +7169,8 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._error = "";
     this._hass = null;
     this._loadToken = 0;
+    this._retryAt = 0;
+    this._retryTimer = null;
     this._entityHint = null;
     this._entityHintLoading = false;
     this._entityHintToken = 0;
@@ -7170,6 +7190,43 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._portLedBlinkExpanded = false;
     this._defaultUplinkPortExpanded = false;
   }
+  connectedCallback() {
+    this._scheduleRetry();
+  }
+  disconnectedCallback() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+  }
+  _resetRegistry() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retryAt = 0;
+    ++this._loadToken;
+    ++this._entityHintToken;
+    ++this._deviceCtxToken;
+    this._devices = [];
+    this._loaded = false;
+    this._loading = false;
+    this._entityHint = null;
+    this._entityHintLoading = false;
+    this._deviceCtx = null;
+    this._deviceCtxLoading = false;
+    this._lastHintDeviceId = null;
+    this._lastCtxDeviceId = null;
+  }
+  _scheduleRetry() {
+    if (!this.isConnected || !this._retryAt || this._retryTimer !== null) return;
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      this._retryAt = 0;
+      this._loadDevices();
+      const deviceId = this._config.device_id;
+      if (deviceId && !deviceId.startsWith("fake:")) {
+        this._loadEntityHint(deviceId);
+        this._loadDeviceCtx(deviceId);
+      }
+    }, Math.max(0, this._retryAt - Date.now()));
+  }
   setConfig(config) {
     const prevDeviceId = this._config?.device_id || "";
     const prevFakeMode = this._config?.fake_device === true;
@@ -7178,18 +7235,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._syncDraftColors();
     const nextDeviceId = this._config?.device_id || "";
     if (prevFakeMode !== nextFakeMode) {
-      ++this._loadToken;
-      ++this._entityHintToken;
-      ++this._deviceCtxToken;
-      this._devices = [];
-      this._loaded = false;
-      this._loading = false;
-      this._entityHint = null;
-      this._entityHintLoading = false;
-      this._deviceCtx = null;
-      this._deviceCtxLoading = false;
-      this._lastHintDeviceId = null;
-      this._lastCtxDeviceId = null;
+      this._resetRegistry();
       if (this._hass) this._loadDevices();
     }
     const selectionMatchesMode = nextFakeMode ? nextDeviceId.startsWith("fake:") : !nextDeviceId.startsWith("fake:");
@@ -7207,6 +7253,10 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
         this._loadDeviceCtx(nextDeviceId);
       }
     } else {
+      ++this._entityHintToken;
+      ++this._deviceCtxToken;
+      this._entityHintLoading = false;
+      this._deviceCtxLoading = false;
       this._entityHint = null;
       this._deviceCtx = null;
       this._lastHintDeviceId = null;
@@ -7220,8 +7270,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     }
   }
   set hass(hass) {
+    if (this._hass && this._hass.connection !== hass?.connection) this._resetRegistry();
     this._hass = hass;
-    if (!this._loaded && !this._loading) {
+    if (!this._loaded && !this._loading && !this._retryAt) {
       this._loadDevices();
     }
     const deviceId = this._config?.device_id || "";
@@ -7229,7 +7280,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
       if (this._config?.fake_device !== true && deviceId !== this._lastHintDeviceId) {
         this._loadEntityHint(deviceId);
       }
-      if (deviceId !== this._lastCtxDeviceId || !this._deviceCtx) {
+      if (deviceId !== this._lastCtxDeviceId || !this._deviceCtx && !this._deviceCtxLoading && !this._retryAt) {
         this._loadDeviceCtx(deviceId);
       }
     }
@@ -7285,10 +7336,15 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._render();
     const token = ++this._loadToken;
     try {
-      const devices = await getUnifiDevices(this._hass, this._config);
+      const { devices, retryAt } = await loadUnifiDevices(this._hass, this._config);
       if (token !== this._loadToken) return;
       this._devices = devices;
-      this._loaded = true;
+      this._loaded = !retryAt;
+      this._retryAt = retryAt;
+      if (retryAt) {
+        this._error = this._t("editor_error");
+        this._scheduleRetry();
+      }
     } catch (err) {
       console.error("[unifi-device-card] failed to load devices", err);
       if (token !== this._loadToken) return;
@@ -7322,9 +7378,13 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._patchFields();
     const token = ++this._deviceCtxToken;
     try {
-      const result = await getDeviceContext(this._hass, deviceId, this._config);
+      const { context, retryAt } = await loadDeviceContext(this._hass, deviceId, this._config);
       if (token !== this._deviceCtxToken) return;
-      this._deviceCtx = result;
+      this._deviceCtx = context;
+      if (retryAt && !this._retryAt) {
+        this._retryAt = retryAt;
+        this._scheduleRetry();
+      }
     } catch (err) {
       console.error("[unifi-device-card] failed to load device context for editor", err);
       if (token !== this._deviceCtxToken) return;
@@ -8615,7 +8675,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.308e39b";
+var VERSION = "0.0.0-dev.4b54869";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -8649,6 +8709,8 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._loadToken = 0;
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
+    this._contextRetryAt = 0;
+    this._contextRetryTimer = null;
     this._relevantStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
@@ -8751,9 +8813,11 @@ var UnifiDeviceCard = class extends HTMLElement {
       this._render();
     });
     this._resizeObserver.observe(this);
+    if (this._contextRetryAt) this._ensureLoaded();
     this._syncUptimeRefreshTimer();
   }
   disconnectedCallback() {
+    this._clearContextRetryTimer();
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._panelObserver?.disconnect();
@@ -8764,6 +8828,7 @@ var UnifiDeviceCard = class extends HTMLElement {
   }
   setConfig(config) {
     const oldDeviceId = this._config?.device_id || null;
+    const oldPortsPerRow = this._config?.ports_per_row;
     const oldFakeMode = this._config?.fake_device === true;
     const oldDefaultUplinkPort = this._config?.default_uplink_port || "";
     const oldDefaultOutlet = this._config?.default_outlet;
@@ -8830,17 +8895,8 @@ var UnifiDeviceCard = class extends HTMLElement {
       device_id: newDeviceId || null,
       log_level: this._configuredLogLevel()
     });
-    if (oldDeviceId !== newDeviceId || oldFakeMode !== newFakeMode) {
-      ++this._loadToken;
-      this._clearUptimeRefreshTimer();
-      this._ctx = null;
-      this._selectedKey = null;
-      this._fakeOutletStates.clear();
-      this._clearUpsOutletActions();
-      this._loadedDeviceId = null;
-      this._contextLoadedAt = 0;
-      this._relevantStates = null;
-      this._loading = false;
+    if (oldDeviceId !== newDeviceId || oldFakeMode !== newFakeMode || oldPortsPerRow !== newConfig.ports_per_row) {
+      this._resetDeviceContext();
       if (this._hass && newDeviceId) {
         this._ensureLoaded();
         return;
@@ -8851,6 +8907,9 @@ var UnifiDeviceCard = class extends HTMLElement {
   set hass(hass) {
     const previousHass = this._hass;
     this._hass = hass;
+    if (previousHass && previousHass.connection !== hass?.connection) {
+      this._resetDeviceContext();
+    }
     this._ensureLoaded();
     const outletActionsChanged = this._finishConfirmedUpsOutletActions();
     this._log("trace", "hass update");
@@ -9660,19 +9719,52 @@ var UnifiDeviceCard = class extends HTMLElement {
     const rotate180 = rawRotate === true || rawRotate === "true" || rawRotate === 1 || rawRotate === "1";
     return (type === "switch" || type === "gateway") && rotate180;
   }
+  _resetDeviceContext() {
+    this._clearContextRetryTimer();
+    this._contextRetryAt = 0;
+    ++this._loadToken;
+    this._clearUptimeRefreshTimer();
+    this._ctx = null;
+    this._selectedKey = null;
+    this._fakeOutletStates.clear();
+    this._clearUpsOutletActions();
+    this._loadedDeviceId = null;
+    this._contextLoadedAt = 0;
+    this._relevantStates = null;
+    this._loading = false;
+  }
+  _clearContextRetryTimer() {
+    clearTimeout(this._contextRetryTimer);
+    this._contextRetryTimer = null;
+  }
+  _scheduleContextRetry() {
+    if (!this.isConnected || this._contextRetryTimer !== null) return;
+    this._contextRetryTimer = setTimeout(() => {
+      this._contextRetryTimer = null;
+      this._ensureLoaded();
+    }, Math.max(0, this._contextRetryAt - Date.now()));
+  }
   async _ensureLoaded() {
     if (!this._hass || !this._config?.device_id) return;
     const currentId = this._config.device_id;
     const refreshing = this._loadedDeviceId === currentId && !!this._ctx;
-    if (refreshing && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
+    if (refreshing && !this._contextRetryAt && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
     if (this._loading) return;
+    if (this._contextRetryAt && !this.isConnected) return;
+    if (Date.now() < this._contextRetryAt) {
+      this._scheduleContextRetry();
+      return;
+    }
+    this._clearContextRetryTimer();
+    this._contextRetryAt = 0;
     this._loading = true;
     this._log("debug", refreshing ? "refreshing device context" : "loading device context");
     if (!refreshing) this._render();
     const token = ++this._loadToken;
     try {
-      const ctx = await getDeviceContext(this._hass, currentId, this._config);
+      const { context: ctx, retryAt } = await loadDeviceContext(this._hass, currentId, this._config);
       if (token !== this._loadToken) return;
+      this._contextRetryAt = retryAt;
       this._ctx = ctx;
       this._refreshTelemetrySelection();
       this._loadedDeviceId = currentId;
@@ -9727,6 +9819,10 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
     }
     this._loading = false;
+    if (!this._contextRetryAt && !this._ctx && this._config.fake_device !== true) {
+      this._contextRetryAt = Date.now() + CONTEXT_REFRESH_INTERVAL;
+    }
+    if (this._contextRetryAt) this._scheduleContextRetry();
     this._render();
   }
   _selectKey(key) {
@@ -12958,6 +13054,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   const devices = hass?.devices || hass?.deviceRegistry || hass?.device_registry;
   if (!devices) return deviceId;
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiWlan(registryDevice)) return null;
   if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }
