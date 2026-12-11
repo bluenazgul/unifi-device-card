@@ -404,15 +404,22 @@ function getDeviceEntities(deviceId, entitiesByDevice, childrenByParent) {
   ];
 }
 
+// Home Assistant replaces hass on state changes but retains the connection.
+// Share registry snapshots and pending requests, not state-dependent contexts.
+function registryScope(hass) {
+  return hass.connection ?? hass;
+}
+
 export async function getAllData(hass) {
+  const scope = registryScope(hass);
   const now = Date.now();
-  const cached = _registryCache.get(hass);
+  const cached = _registryCache.get(scope);
 
   if (cached && now - cached.ts < REGISTRY_CACHE_TTL) {
     return cached.data;
   }
 
-  const inflight = _registryInflight.get(hass);
+  const inflight = _registryInflight.get(scope);
   if (inflight) return inflight;
 
   const promise = (async () => {
@@ -439,19 +446,18 @@ export async function getAllData(hass) {
       configEntries: configEntries || [],
     };
 
-    if ((data.devices?.length || 0) > 0 || entities.length > 0) {
-      _registryCache.set(hass, { ts: Date.now(), data });
-    }
+    // Bound retries even when all registries are empty or unavailable.
+    _registryCache.set(scope, { ts: Date.now(), data });
 
     return data;
   })();
 
-  _registryInflight.set(hass, promise);
+  _registryInflight.set(scope, promise);
 
   try {
     return await promise;
   } finally {
-    _registryInflight.delete(hass);
+    _registryInflight.delete(scope);
   }
 }
 
@@ -1420,7 +1426,7 @@ function classifyRelevantEntityType(entity) {
 }
 
 export async function getRelevantEntityWarningsForDevice(hass, deviceId) {
-  const cached = _registryCache.get(hass)?.data;
+  const cached = _registryCache.get(registryScope(hass))?.data;
 
   const [devices, allEntities] = await Promise.all([
     safeCallWS(hass, { type: "config/device_registry/list" }, cached?.devices || []),

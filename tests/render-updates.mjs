@@ -758,3 +758,115 @@ for (const model of ["UDMPRO", "U7PRO"]) {
     assert.ok(card.shadowRoot.querySelector("[data-action='reboot-device']"));
   });
 }
+
+function enableRetryClock(t) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
+  const original = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  t.after(() => { globalThis.ResizeObserver = original; });
+}
+
+test("#341: missing devices share registry requests and recover without another hass update", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let ready = false;
+  const requests = [];
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      requests.push(message.type);
+      if (!ready) throw { code: "disconnected", message: "Disconnected" };
+      return seed._hass.callWS(message);
+    },
+  };
+  const cards = [new Card(), new Card()];
+  for (const card of cards) {
+    document.body.appendChild(card);
+    t.after(() => card.remove());
+    card.setConfig({ device_id: "device" });
+    card.hass = { ...hass };
+  }
+  await flush();
+  const batch = ["config/device_registry/list", "config/entity_registry/list", "config_entries/get"];
+  assert.deepEqual(requests, batch);
+  ready = true;
+  for (let i = 0; i < 30; i++) {
+    t.mock.timers.tick(1000);
+    for (const card of cards) card.hass = { ...hass };
+    await flush();
+  }
+  assert.deepEqual(requests, batch);
+  assert.ok(cards.every((card) => !card._ctx && !card._loading));
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.deepEqual(requests, [...batch, ...batch]);
+  for (const card of cards) {
+    assert.equal(card._ctx.type, "gateway");
+    assert.equal(card._contextRetryTimer, null);
+  }
+});
+
+test("#341: retries pause on disconnect and configuration changes bypass a previous miss", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let calls = 0;
+  const hass = { ...seed._hass, connection: {}, callWS(message) {
+    calls++;
+    return seed._hass.callWS(message);
+  } };
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  card.setConfig({ device_id: "missing" });
+  card.hass = hass;
+  await flush();
+  card.remove();
+  assert.equal(card._contextRetryTimer, null);
+  t.mock.timers.tick(32000);
+  assert.equal(calls, 3);
+  document.body.appendChild(card);
+  await flush();
+  assert.equal(calls, 6);
+  assert.ok(card._contextRetryTimer);
+  card.setConfig({ device_id: "device" });
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  assert.equal(card._contextRetryTimer, null);
+  card.hass = { ...hass, connection: {}, callWS: async () => [] };
+  await flush();
+  assert.equal(card._ctx, null, "another connection must not inherit the previous registry");
+  card.hass = hass;
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+});
+
+test("#341: remounts reuse empty registry results and stale requests cannot reset a new device", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let calls = 0;
+  const empty = { states: {}, connection: {}, callWS: async () => { calls++; return []; } };
+  for (const id of ["missing", "other", "missing"]) {
+    const card = new Card();
+    card.setConfig({ device_id: id });
+    card.hass = { ...empty };
+    await flush();
+    assert.equal(card._ctx, null);
+  }
+  assert.equal(calls, 3);
+
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  const pending = Promise.withResolvers();
+  card.setConfig({ device_id: "missing" });
+  card.hass = { ...empty, connection: {}, callWS: () => pending.promise };
+  card.setConfig({ device_id: "device" });
+  card.hass = { ...seed._hass, connection: {} };
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  pending.resolve([]);
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  assert.equal(card._contextRetryTimer, null);
+});
