@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { parseHTML } from "linkedom";
 import { getFakeDevices } from "../src/model-registry.js";
+import { getAllData } from "../src/helpers.js";
 
 // Use a DOM implementation so identity, text updates and retained event
 // listeners are checked, rather than only comparing generated HTML strings.
@@ -776,7 +777,7 @@ test("#341: missing devices share registry requests and recover without another 
     connection: {},
     async callWS(message) {
       requests.push(message.type);
-      if (!ready) throw { code: "disconnected", message: "Disconnected" };
+      if (!ready) return [];
       return seed._hass.callWS(message);
     },
   };
@@ -869,4 +870,92 @@ test("#341: remounts reuse empty registry results and stale requests cannot rese
   await flush();
   assert.equal(card._ctx.type, "gateway");
   assert.equal(card._contextRetryTimer, null);
+});
+
+for (const failedType of ["config/device_registry/list", "config/entity_registry/list", "config_entries/get"]) {
+  test(`#341: retry only ${failedType} after five seconds, even with a partial context`, async (t) => {
+    enableRetryClock(t);
+    const { card: seed } = await fixture();
+    const requests = [];
+    let fail = true;
+    const hass = {
+      ...seed._hass,
+      connection: {},
+      async callWS(message) {
+        requests.push(message.type);
+        if (fail && message.type === failedType) throw new Error("Disconnected");
+        return seed._hass.callWS(message);
+      },
+    };
+    const cards = [new Card(), new Card()];
+    for (const card of cards) {
+      document.body.appendChild(card);
+      t.after(() => card.remove());
+      card.setConfig({ device_id: "device" });
+      card.hass = { ...hass };
+    }
+    await flush();
+    assert.equal(requests.length, 3);
+    assert.equal(Boolean(cards[0]._ctx), failedType !== "config/device_registry/list");
+    t.mock.timers.tick(4999);
+    for (const card of cards) card.hass = { ...hass };
+    await flush();
+    assert.equal(requests.length, 3);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.deepEqual(requests.slice(3), [failedType]);
+    fail = false;
+    t.mock.timers.tick(5000);
+    await flush();
+    assert.deepEqual(requests.slice(3), [failedType, failedType]);
+    for (const card of cards) {
+      assert.equal(card._ctx.cpu_utilization_entity, "sensor.cpu");
+      assert.equal(card._contextRetryTimer, null);
+    }
+  });
+}
+
+test("#341: preserve good lists and the rendered context through an outage, accept empty results on recovery", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let mode = "ready";
+  let calls = 0;
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      calls++;
+      if (mode === "offline") throw new Error("Disconnected");
+      if (mode === "empty") return [];
+      return seed._hass.callWS(message);
+    },
+  };
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  card.setConfig({ device_id: "device" });
+  card.hass = hass;
+  await flush();
+  const original = card._ctx;
+  const registry = await getAllData(hass);
+  mode = "offline";
+  t.mock.timers.tick(31000);
+  card.hass = { ...hass };
+  await flush();
+  assert.equal(card._ctx, original);
+  assert.match(card.shadowRoot.innerHTML, /Office/);
+  assert.deepEqual(await getAllData(hass), registry);
+  assert.equal(calls, 6);
+  mode = "empty";
+  t.mock.timers.tick(5000);
+  await flush();
+  assert.equal(calls, 9);
+  assert.equal(card._ctx, null);
+  const empty = await getAllData(hass);
+  assert.deepEqual(empty.devices, []);
+  assert.deepEqual(empty.configEntries, []);
+  assert.equal(empty.allEntitiesByDevice.size, 0);
+  t.mock.timers.tick(29999);
+  await getAllData({ ...hass });
+  assert.equal(calls, 9);
 });

@@ -4,7 +4,7 @@
 
 ### 🐛 Bug Fixes
 
-- Share registry requests across cards and retry missing device data automatically every 31 seconds while the card is mounted.
+- Share registry requests across cards. Keep the last available data and retry failed requests after 5 seconds. If the registry responds successfully but the device is missing, retry after 31 seconds.
 - Use Home Assistant's `config_entries/get` WebSocket command so the card can identify UniFi devices that rely on their configuration entry ([#341](https://github.com/bluenazgul/unifi-device-card/issues/341)).
 
 ### ✨ Hints

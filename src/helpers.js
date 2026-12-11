@@ -334,6 +334,7 @@ async function safeCallWS(hass, msg, fallback = []) {
 }
 
 const REGISTRY_CACHE_TTL = 30000;
+const REGISTRY_RETRY_INTERVAL = 5000;
 const _registryCache = new WeakMap();
 const _registryInflight = new WeakMap();
 const DEVICE_CONTEXT_CACHE_TTL = 30000;
@@ -410,46 +411,63 @@ function registryScope(hass) {
   return hass.connection ?? hass;
 }
 
+async function loadRegistryList(hass, type, previous) {
+  if (previous && Date.now() < previous.expiresAt) return previous;
+
+  // [] is authoritative. Only a failed request may reuse the last good list.
+  const result = await safeCallWS(hass, { type }, null);
+  const failed = !Array.isArray(result);
+  return {
+    items: failed ? previous?.items ?? [] : result,
+    expiresAt: Date.now() + (failed ? REGISTRY_RETRY_INTERVAL : REGISTRY_CACHE_TTL),
+    failed,
+  };
+}
+
 export async function getAllData(hass) {
+  return (await getRegistrySnapshot(hass)).data;
+}
+
+async function getRegistrySnapshot(hass) {
   const scope = registryScope(hass);
   const now = Date.now();
   const cached = _registryCache.get(scope);
 
-  if (cached && now - cached.ts < REGISTRY_CACHE_TTL) {
-    return cached.data;
+  if (cached && now < cached.expiresAt) {
+    return cached;
   }
 
   const inflight = _registryInflight.get(scope);
   if (inflight) return inflight;
 
   const promise = (async () => {
-    const fallbackDevices = cached?.data?.devices || [];
-    const fallbackEntities = flattenEntitiesByDevice(
-      cached?.data?.allEntitiesByDevice || cached?.data?.entitiesByDevice
-    );
-    const fallbackConfigEntries = cached?.data?.configEntries || [];
-
-    const [devices, rawEntities, configEntries] = await Promise.all([
-      safeCallWS(hass, { type: "config/device_registry/list" }, fallbackDevices),
-      safeCallWS(hass, { type: "config/entity_registry/list" }, fallbackEntities),
-      safeCallWS(hass, { type: "config_entries/get" }, fallbackConfigEntries),
+    const [deviceList, entityList, entryList] = await Promise.all([
+      loadRegistryList(hass, "config/device_registry/list", cached?.deviceList),
+      loadRegistryList(hass, "config/entity_registry/list", cached?.entityList),
+      loadRegistryList(hass, "config_entries/get", cached?.entryList),
     ]);
 
-    const allEntities = rawEntities || [];
+    const devices = deviceList.items;
+    const allEntities = entityList.items;
     const entities = allEntities.filter((e) => !e.disabled_by && !e.hidden_by);
 
     const data = {
-      devices: devices || [],
+      devices,
       entitiesByDevice: groupEntitiesByDevice(entities),
       allEntitiesByDevice: groupEntitiesByDevice(allEntities),
-      childrenByParent: groupUnifiChildrenByParent(devices || []),
-      configEntries: configEntries || [],
+      childrenByParent: groupUnifiChildrenByParent(devices),
+      configEntries: entryList.items,
     };
 
-    // Bound retries even when all registries are empty or unavailable.
-    _registryCache.set(scope, { ts: Date.now(), data });
-
-    return data;
+    const lists = [deviceList, entityList, entryList];
+    const failures = lists.filter((list) => list.failed);
+    const snapshot = {
+      data, deviceList, entityList, entryList,
+      expiresAt: Math.min(...lists.map((list) => list.expiresAt)),
+      retryAt: failures.length ? Math.min(...failures.map((list) => list.expiresAt)) : 0,
+    };
+    _registryCache.set(scope, snapshot);
+    return snapshot;
   })();
 
   _registryInflight.set(scope, promise);
@@ -2357,7 +2375,7 @@ function filterPortsByLayout(discoveredPorts, layout) {
   return discoveredPorts.filter((port) => allowed.has(port.port));
 }
 
-async function buildDeviceContext(hass, deviceId, cardConfig = null) {
+async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
   const isFakeDevice = String(deviceId).startsWith("fake:");
   if (cardConfig?.fake_device === true && !isFakeDevice) return null;
 
@@ -2430,7 +2448,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
     };
   }
 
-  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
+  const { devices, entitiesByDevice, allEntitiesByDevice, childrenByParent, configEntries } = registry;
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
 
   const device = devices.find((d) => d.id === deviceId);
@@ -2556,31 +2574,39 @@ async function buildDeviceContext(hass, deviceId, cardConfig = null) {
 }
 
 export async function getDeviceContext(hass, deviceId, cardConfig = null) {
-  if (!hass || !deviceId) return null;
+  return (await loadDeviceContext(hass, deviceId, cardConfig)).context;
+}
+
+export async function loadDeviceContext(hass, deviceId, cardConfig = null) {
+  if (!hass || !deviceId) return { context: null, retryAt: 0 };
 
   const cacheKey = getDeviceContextCacheKey(deviceId, cardConfig);
-  const now = Date.now();
-
   const cacheStore = getContextCacheStore(_deviceContextCache, hass);
   const cached = cacheStore.get(cacheKey);
-  if (cached && now - cached.ts < DEVICE_CONTEXT_CACHE_TTL) {
-    return cached.data;
-  }
+  if (cached && Date.now() < cached.expiresAt) return cached.result;
 
   const inflightStore = getContextCacheStore(_deviceContextInflight, hass);
-  if (inflightStore.has(cacheKey)) {
-    return inflightStore.get(cacheKey);
-  }
+  if (inflightStore.has(cacheKey)) return inflightStore.get(cacheKey);
 
-  const promise = buildDeviceContext(hass, deviceId, cardConfig);
+  const promise = (async () => {
+    const fake = cardConfig?.fake_device === true || String(deviceId).startsWith("fake:");
+    const snapshot = fake ? null : await getRegistrySnapshot(hass);
+    const context = await buildDeviceContext(hass, deviceId, cardConfig, snapshot?.data);
+    const retryAt = snapshot?.retryAt ?? 0;
+    const result = { context, retryAt };
+    // Never let a partially resolved context hide a registry retry.
+    if (context && !retryAt) {
+      cacheStore.set(cacheKey, {
+        expiresAt: snapshot?.expiresAt ?? Date.now() + DEVICE_CONTEXT_CACHE_TTL,
+        result,
+      });
+    }
+    return result;
+  })();
   inflightStore.set(cacheKey, promise);
 
   try {
-    const data = await promise;
-    if (data) {
-      cacheStore.set(cacheKey, { ts: Date.now(), data });
-    }
-    return data;
+    return await promise;
   } finally {
     inflightStore.delete(cacheKey);
   }

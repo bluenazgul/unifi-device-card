@@ -5,7 +5,7 @@ import {
   discoverSpecialPorts,
   formatState,
   formatUptimeState,
-  getDeviceContext,
+  loadDeviceContext,
   getDeviceTelemetry,
   getDefaultPort,
   getDefaultPortCandidates,
@@ -1433,7 +1433,7 @@ class UnifiDeviceCard extends HTMLElement {
 
     const currentId = this._config.device_id;
     const refreshing = this._loadedDeviceId === currentId && !!this._ctx;
-    if (refreshing && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
+    if (refreshing && !this._contextRetryAt && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
     if (this._loading) return;
 
     // Keep the deadline across navigation, but only run retries while mounted.
@@ -1450,9 +1450,12 @@ class UnifiDeviceCard extends HTMLElement {
     const token = ++this._loadToken;
 
     try {
-      const ctx = await getDeviceContext(this._hass, currentId, this._config);
+      const { context, retryAt } = await loadDeviceContext(this._hass, currentId, this._config);
       if (token !== this._loadToken) return;
 
+      this._contextRetryAt = retryAt;
+      // Keep the last complete view while a registry request is being retried.
+      const ctx = retryAt && refreshing ? this._ctx : context;
       this._ctx = ctx;
       // hass may have advanced while registry requests were pending.
       this._refreshTelemetrySelection();
@@ -1513,10 +1516,10 @@ class UnifiDeviceCard extends HTMLElement {
     }
 
     this._loading = false;
-    if (!this._ctx && this._config.fake_device !== true) {
+    if (!this._contextRetryAt && !this._ctx && this._config.fake_device !== true) {
       this._contextRetryAt = Date.now() + CONTEXT_REFRESH_INTERVAL;
-      this._scheduleContextRetry();
     }
+    if (this._contextRetryAt) this._scheduleContextRetry();
     this._render();
   }
 
