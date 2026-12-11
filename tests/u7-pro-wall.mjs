@@ -64,7 +64,7 @@ async function renderCard(identity, compact) {
     async callWS({ type }) {
       if (type === "config/device_registry/list") return [device];
       if (type === "config/entity_registry/list") return [];
-      if (type === "config/config_entries") return [{ entry_id: "unifi", domain: "unifi" }];
+      if (type === "config_entries/get") return [{ entry_id: "unifi", domain: "unifi" }];
       throw new Error(`Unexpected registry request: ${type}`);
     },
   };

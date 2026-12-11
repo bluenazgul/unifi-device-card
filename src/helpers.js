@@ -425,7 +425,7 @@ export async function getAllData(hass) {
     const [devices, rawEntities, configEntries] = await Promise.all([
       safeCallWS(hass, { type: "config/device_registry/list" }, fallbackDevices),
       safeCallWS(hass, { type: "config/entity_registry/list" }, fallbackEntities),
-      safeCallWS(hass, { type: "config/config_entries" }, fallbackConfigEntries),
+      safeCallWS(hass, { type: "config_entries/get" }, fallbackConfigEntries),
     ]);
 
     const allEntities = rawEntities || [];

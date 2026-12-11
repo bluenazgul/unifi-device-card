@@ -116,7 +116,7 @@ const hass = {
       return [registeredDevice, child, otherDevice, legacyDevice];
     }
     if (message.type === "config/entity_registry/list") return registryEntities;
-    if (message.type === "config/config_entries") {
+    if (message.type === "config_entries/get") {
       return [
         { entry_id: child.config_entry_id, domain: "unifi" },
         { entry_id: otherDevice.config_entry_id, domain: "other" },
@@ -178,7 +178,7 @@ test("#330: parent, child, and mixed registry entries retain their hardware asso
       async callWS({ type }) {
         if (type === "config/device_registry/list") return devices;
         if (type === "config/entity_registry/list") return entities;
-        if (type === "config/config_entries") return [{ entry_id: config_entry_id, domain: "unifi" }];
+        if (type === "config_entries/get") return [{ entry_id: config_entry_id, domain: "unifi" }];
         throw new Error(`Unexpected WS call: ${type}`);
       },
     };
@@ -231,7 +231,7 @@ function portRegistry(device, portKeys, onChildDevices) {
     async callWS({ type }) {
       if (type === "config/device_registry/list") return onChildDevices ? [device, ...children] : [device];
       if (type === "config/entity_registry/list") return entities;
-      if (type === "config/config_entries") return [{ entry_id: device.config_entry_id, domain: "unifi" }];
+      if (type === "config_entries/get") return [{ entry_id: device.config_entry_id, domain: "unifi" }];
       throw new Error(`Unexpected WS call: ${type}`);
     },
   };

@@ -103,7 +103,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
     callWS: async ({ type }) => {
       if (type === "config/device_registry/list") return devices;
       if (type === "config/entity_registry/list") return entities;
-      if (type === "config/config_entries") return [{ entry_id: "unifi", domain: "unifi" }];
+      if (type === "config_entries/get") return [{ entry_id: "unifi", domain: "unifi" }];
       throw new Error(`Unexpected registry request: ${type}`);
     },
   };
