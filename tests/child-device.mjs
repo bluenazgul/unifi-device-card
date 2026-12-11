@@ -325,3 +325,26 @@ test("EF-Core binds each optical cage to its controller index without duplicatin
 });
 
 console.log("Child-device registry compatibility checks passed.");
+
+test("UniFi WLAN services with client counts are not physical access points", async () => {
+  const wlan = {
+    id: "guest", name: "Guest", name_by_user: "Office AP", model: "UniFi WLAN",
+    manufacturer: "Ubiquiti Networks", entry_type: "service", config_entry_id: "network",
+  };
+  const ap = {
+    id: "ap", name: "Guest WLAN", model_id: "U7PRO", config_entry_id: "network",
+  };
+  const lists = {
+    "config/device_registry/list": [wlan, ap],
+    "config/entity_registry/list": [
+      { device_id: wlan.id, entity_id: "sensor.guest_clients", translation_key: "wlan_clients" },
+      { device_id: ap.id, entity_id: "sensor.ap_clients", translation_key: "device_clients" },
+    ],
+    "config_entries/get": [{ entry_id: "network", domain: "unifi" }],
+  };
+  const hass = { states: {}, callWS: async ({ type }) => lists[type] };
+  assert.deepEqual((await getUnifiDevices(hass)).map((device) => device.id), [ap.id]);
+  assert.equal(await getDeviceContext(hass, wlan.id), null);
+  assert.equal((await getDeviceContext(hass, ap.id)).type, "access_point");
+  assert.equal(classifyDeviceType(buildNormalizedDeviceIdentity(wlan), { ap_stats: true }), "unknown");
+});

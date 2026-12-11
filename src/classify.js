@@ -26,7 +26,14 @@ function fromModel(model) {
   return null;
 }
 
+// HA registers each SSID as a service whose client sensor resembles AP telemetry.
+export function isUnifiWlan(device) {
+  return normalizeModel(device?.model) === "UNIFIWLAN";
+}
+
 export function classifyDeviceType(identity, capabilities, entities = [], device = null) {
+  if (isUnifiWlan(device ?? identity)) return "unknown";
+
   // HA 2026.9+ returns logical child devices in config/device_registry/list.
   // They belong to the same config entry as their parent but intentionally do
   // not carry their own hardware identity. Do not classify them as standalone

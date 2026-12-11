@@ -37,6 +37,7 @@ import {
   shouldShowHybridVisualPanel,
   supportsDeviceLayoutModes,
 } from "./helpers.js";
+import { isUnifiWlan } from "./classify.js";
 import { normalizeMac } from "./identity.js";
 import { t } from "./translations.js";
 import {
@@ -4952,6 +4953,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   if (!devices) return deviceId;
 
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiWlan(registryDevice)) return null;
   if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }

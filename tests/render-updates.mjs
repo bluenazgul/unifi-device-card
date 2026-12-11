@@ -959,3 +959,15 @@ test("#341: preserve good lists and the rendered context through an outage, acce
   await getAllData({ ...hass });
   assert.equal(calls, 9);
 });
+
+test("entity suggestions skip UniFi WLAN services but keep AP client sensors", () => {
+  const suggestion = window.customCards.find((entry) => entry.type === "unifi-device-card");
+  const id = "sensor.unifi_guest_clients";
+  const hass = {
+    entities: { [id]: { device_id: "guest" } },
+    devices: { guest: { id: "guest", model: "UniFi WLAN", entry_type: "service" } },
+  };
+  assert.equal(suggestion.getEntitySuggestion(hass, id), null);
+  hass.devices.guest = { id: "guest", model: "U7 Pro", name: "UniFi WLAN" };
+  assert.equal(suggestion.getEntitySuggestion(hass, id)?.config.device_id, "guest");
+});
