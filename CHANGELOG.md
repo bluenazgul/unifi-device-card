@@ -5,7 +5,8 @@
 ### 🐛 Bug Fixes
 
 - Exclude UniFi WLANs (SSIDs) from the device picker and card suggestions. Their client counts could make them appear as access points.
-- Share registry requests across cards. Keep the last available data and retry failed requests after 5 seconds. If the registry responds successfully but the device is missing, retry after 31 seconds.
+- Apply device and control removals even when another registry request fails. Only the failed list falls back to its last available data.
+- Share registry requests across cards and the editor. Retry failed requests after 5, 10, 20 and then 30 seconds until recovery. The editor restores the device selection automatically. Cards retry missing devices after 31 seconds when all requests succeed.
 - Use Home Assistant's `config_entries/get` WebSocket command so the card can identify UniFi devices that rely on their configuration entry ([#341](https://github.com/bluenazgul/unifi-device-card/issues/341)).
 
 ### ✨ Hints

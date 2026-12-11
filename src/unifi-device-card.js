@@ -1451,12 +1451,11 @@ class UnifiDeviceCard extends HTMLElement {
     const token = ++this._loadToken;
 
     try {
-      const { context, retryAt } = await loadDeviceContext(this._hass, currentId, this._config);
+      const { context: ctx, retryAt } = await loadDeviceContext(this._hass, currentId, this._config);
       if (token !== this._loadToken) return;
 
       this._contextRetryAt = retryAt;
-      // Keep the last complete view while a registry request is being retried.
-      const ctx = retryAt && refreshing ? this._ctx : context;
+      // Failed lists already use cached values. Honor removals in successful lists.
       this._ctx = ctx;
       // hass may have advanced while registry requests were pending.
       this._refreshTelemetrySelection();

@@ -334,7 +334,7 @@ async function safeCallWS(hass, msg, fallback = []) {
 }
 
 const REGISTRY_CACHE_TTL = 30000;
-const REGISTRY_RETRY_INTERVAL = 5000;
+const REGISTRY_RETRY_INTERVALS = [5000, 10000, 20000, 30000];
 const _registryCache = new WeakMap();
 const _registryInflight = new WeakMap();
 const DEVICE_CONTEXT_CACHE_TTL = 30000;
@@ -355,11 +355,6 @@ function getDeviceContextCacheKey(deviceId, cardConfig) {
 function getContextCacheStore(map, hass) {
   if (!map.has(hass)) map.set(hass, new Map());
   return map.get(hass);
-}
-
-function flattenEntitiesByDevice(map) {
-  if (!map || typeof map.values !== "function") return [];
-  return Array.from(map.values()).flat();
 }
 
 function groupEntitiesByDevice(entities) {
@@ -416,11 +411,15 @@ async function loadRegistryList(hass, type, previous) {
 
   // [] is authoritative. Only a failed request may reuse the last good list.
   const result = await safeCallWS(hass, { type }, null);
-  const failed = !Array.isArray(result);
+  if (Array.isArray(result)) {
+    return { items: result, expiresAt: Date.now() + REGISTRY_CACHE_TTL, failures: 0 };
+  }
+
+  const failures = Math.min((previous?.failures ?? 0) + 1, REGISTRY_RETRY_INTERVALS.length);
   return {
-    items: failed ? previous?.items ?? [] : result,
-    expiresAt: Date.now() + (failed ? REGISTRY_RETRY_INTERVAL : REGISTRY_CACHE_TTL),
-    failed,
+    items: previous?.items ?? [],
+    expiresAt: Date.now() + REGISTRY_RETRY_INTERVALS[failures - 1],
+    failures,
   };
 }
 
@@ -460,7 +459,7 @@ async function getRegistrySnapshot(hass) {
     };
 
     const lists = [deviceList, entityList, entryList];
-    const failures = lists.filter((list) => list.failed);
+    const failures = lists.filter((list) => list.failures > 0);
     const snapshot = {
       data, deviceList, entityList, entryList,
       expiresAt: Math.min(...lists.map((list) => list.expiresAt)),
@@ -1318,9 +1317,14 @@ export function getDeviceRebootEntity(entities) {
 // ─────────────────────────────────────────────────
 
 export async function getUnifiDevices(hass, cardConfig = null) {
-  if (cardConfig?.fake_device === true) return getFakeDevices();
+  return (await loadUnifiDevices(hass, cardConfig)).devices;
+}
 
-  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = await getAllData(hass);
+export async function loadUnifiDevices(hass, cardConfig = null) {
+  if (cardConfig?.fake_device === true) return { devices: getFakeDevices(), retryAt: 0 };
+
+  const { data, retryAt } = await getRegistrySnapshot(hass);
+  const { devices, allEntitiesByDevice, childrenByParent, configEntries } = data;
   const unifiEntryIds = extractUnifiEntryIds(configEntries);
 
   const results = [];
@@ -1342,9 +1346,10 @@ export async function getUnifiDevices(hass, cardConfig = null) {
     });
   }
 
-  return results.sort((a, b) =>
+  results.sort((a, b) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
   );
+  return { devices: results, retryAt };
 }
 
 // ─────────────────────────────────────────────────
@@ -1444,25 +1449,10 @@ function classifyRelevantEntityType(entity) {
 }
 
 export async function getRelevantEntityWarningsForDevice(hass, deviceId) {
-  const cached = _registryCache.get(registryScope(hass))?.data;
+  const { devices, allEntitiesByDevice, childrenByParent } = await getAllData(hass);
+  if (!devices.some((device) => device.id === deviceId)) return null;
 
-  const [devices, allEntities] = await Promise.all([
-    safeCallWS(hass, { type: "config/device_registry/list" }, cached?.devices || []),
-    safeCallWS(
-      hass,
-      { type: "config/entity_registry/list" },
-      flattenEntitiesByDevice(cached?.allEntitiesByDevice || cached?.entitiesByDevice)
-    ),
-  ]);
-
-  const device = (devices || []).find((d) => d.id === deviceId);
-  if (!device) return null;
-
-  const allForDevice = getDeviceEntities(
-    deviceId,
-    groupEntitiesByDevice(allEntities || []),
-    groupUnifiChildrenByParent(devices)
-  );
+  const allForDevice = getDeviceEntities(deviceId, allEntitiesByDevice, childrenByParent);
 
   const disabled = {
     port_switch: [],
