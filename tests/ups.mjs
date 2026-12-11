@@ -203,7 +203,7 @@ const registeredContext = await getDeviceContext({
       connections: [["mac", "aa:bb:cc:dd:ee:ff"]],
     }];
     if (message.type === "config/entity_registry/list") return registryEntities;
-    if (message.type === "config/config_entries") return [];
+    if (message.type === "config_entries/get") return [];
     throw new Error(`Unexpected WS call: ${message.type}`);
   },
 }, registeredDeviceId);

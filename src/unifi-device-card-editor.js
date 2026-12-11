@@ -1,6 +1,6 @@
 //unifi-device-card-editor.js
 import {
-  getDeviceContext,
+  loadDeviceContext,
   getDefaultPortCandidates,
   getUnavailableHeaderTelemetryKeys,
   getRelevantEntityWarningsForDevice,
@@ -8,7 +8,7 @@ import {
   isDynamicOutletDetailsEnabled,
   isOutletDeviceType,
   mergePortsWithLayout,
-  getUnifiDevices,
+  loadUnifiDevices,
   normalizeUpsLayout,
 } from "./helpers.js";
 import { t } from "./translations.js";
@@ -269,6 +269,8 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this._error = "";
     this._hass = null;
     this._loadToken = 0;
+    this._retryAt = 0;
+    this._retryTimer = null;
     this._entityHint = null;
     this._entityHintLoading = false;
     this._entityHintToken = 0;
@@ -289,6 +291,47 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this._defaultUplinkPortExpanded = false;
   }
 
+  connectedCallback() {
+    this._scheduleRetry();
+  }
+
+  disconnectedCallback() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+  }
+
+  _resetRegistry() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retryAt = 0;
+    ++this._loadToken;
+    ++this._entityHintToken;
+    ++this._deviceCtxToken;
+    this._devices = [];
+    this._loaded = false;
+    this._loading = false;
+    this._entityHint = null;
+    this._entityHintLoading = false;
+    this._deviceCtx = null;
+    this._deviceCtxLoading = false;
+    this._lastHintDeviceId = null;
+    this._lastCtxDeviceId = null;
+  }
+
+  _scheduleRetry() {
+    if (!this.isConnected || !this._retryAt || this._retryTimer !== null) return;
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      this._retryAt = 0;
+      this._loadDevices();
+      const deviceId = this._config.device_id;
+      if (deviceId && !deviceId.startsWith("fake:")) {
+        this._loadEntityHint(deviceId);
+        this._loadDeviceCtx(deviceId);
+      }
+    }, Math.max(0, this._retryAt - Date.now()));
+  }
+
   setConfig(config) {
     const prevDeviceId = this._config?.device_id || "";
     const prevFakeMode = this._config?.fake_device === true;
@@ -298,18 +341,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
     const nextDeviceId = this._config?.device_id || "";
     if (prevFakeMode !== nextFakeMode) {
-      ++this._loadToken;
-      ++this._entityHintToken;
-      ++this._deviceCtxToken;
-      this._devices = [];
-      this._loaded = false;
-      this._loading = false;
-      this._entityHint = null;
-      this._entityHintLoading = false;
-      this._deviceCtx = null;
-      this._deviceCtxLoading = false;
-      this._lastHintDeviceId = null;
-      this._lastCtxDeviceId = null;
+      this._resetRegistry();
       if (this._hass) this._loadDevices();
     }
 
@@ -330,6 +362,10 @@ class UnifiDeviceCardEditor extends HTMLElement {
         this._loadDeviceCtx(nextDeviceId);
       }
     } else {
+      ++this._entityHintToken;
+      ++this._deviceCtxToken;
+      this._entityHintLoading = false;
+      this._deviceCtxLoading = false;
       this._entityHint = null;
       this._deviceCtx = null;
       this._lastHintDeviceId = null;
@@ -345,8 +381,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
   }
 
   set hass(hass) {
+    if (this._hass && this._hass.connection !== hass?.connection) this._resetRegistry();
     this._hass = hass;
-    if (!this._loaded && !this._loading) {
+    if (!this._loaded && !this._loading && !this._retryAt) {
       this._loadDevices();
     }
 
@@ -355,7 +392,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
       if (this._config?.fake_device !== true && deviceId !== this._lastHintDeviceId) {
         this._loadEntityHint(deviceId);
       }
-      if (deviceId !== this._lastCtxDeviceId || !this._deviceCtx) {
+      if (deviceId !== this._lastCtxDeviceId || (!this._deviceCtx && !this._deviceCtxLoading && !this._retryAt)) {
         this._loadDeviceCtx(deviceId);
       }
     }
@@ -423,10 +460,15 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
     const token = ++this._loadToken;
     try {
-      const devices = await getUnifiDevices(this._hass, this._config);
+      const { devices, retryAt } = await loadUnifiDevices(this._hass, this._config);
       if (token !== this._loadToken) return;
       this._devices = devices;
-      this._loaded = true;
+      this._loaded = !retryAt;
+      this._retryAt = retryAt;
+      if (retryAt) {
+        this._error = this._t("editor_error");
+        this._scheduleRetry();
+      }
     } catch (err) {
       console.error("[unifi-device-card] failed to load devices", err);
       if (token !== this._loadToken) return;
@@ -468,10 +510,14 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
     const token = ++this._deviceCtxToken;
     try {
-      const result = await getDeviceContext(this._hass, deviceId, this._config);
+      const { context, retryAt } = await loadDeviceContext(this._hass, deviceId, this._config);
       if (token !== this._deviceCtxToken) return;
 
-      this._deviceCtx = result;
+      this._deviceCtx = context;
+      if (retryAt && !this._retryAt) {
+        this._retryAt = retryAt;
+        this._scheduleRetry();
+      }
     } catch (err) {
       console.error("[unifi-device-card] failed to load device context for editor", err);
       if (token !== this._deviceCtxToken) return;

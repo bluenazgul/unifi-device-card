@@ -5,7 +5,7 @@ import {
   discoverSpecialPorts,
   formatState,
   formatUptimeState,
-  getDeviceContext,
+  loadDeviceContext,
   getDeviceTelemetry,
   getDefaultPort,
   getDefaultPortCandidates,
@@ -37,6 +37,7 @@ import {
   shouldShowHybridVisualPanel,
   supportsDeviceLayoutModes,
 } from "./helpers.js";
+import { isUnifiWlan } from "./classify.js";
 import { normalizeMac } from "./identity.js";
 import { t } from "./translations.js";
 import {
@@ -82,6 +83,8 @@ class UnifiDeviceCard extends HTMLElement {
     this._loadToken = 0;
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
+    this._contextRetryAt = 0;
+    this._contextRetryTimer = null;
     this._relevantStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
@@ -207,10 +210,12 @@ class UnifiDeviceCard extends HTMLElement {
       this._render();
     });
     this._resizeObserver.observe(this);
+    if (this._contextRetryAt) this._ensureLoaded();
     this._syncUptimeRefreshTimer();
   }
 
   disconnectedCallback() {
+    this._clearContextRetryTimer();
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._panelObserver?.disconnect();
@@ -222,6 +227,7 @@ class UnifiDeviceCard extends HTMLElement {
 
   setConfig(config) {
     const oldDeviceId = this._config?.device_id || null;
+    const oldPortsPerRow = this._config?.ports_per_row;
     const oldFakeMode = this._config?.fake_device === true;
     const oldDefaultUplinkPort = this._config?.default_uplink_port || "";
     const oldDefaultOutlet = this._config?.default_outlet;
@@ -296,17 +302,9 @@ class UnifiDeviceCard extends HTMLElement {
       log_level: this._configuredLogLevel(),
     });
 
-    if (oldDeviceId !== newDeviceId || oldFakeMode !== newFakeMode) {
-      ++this._loadToken;
-      this._clearUptimeRefreshTimer();
-      this._ctx = null;
-      this._selectedKey = null;
-      this._fakeOutletStates.clear();
-      this._clearUpsOutletActions();
-      this._loadedDeviceId = null;
-      this._contextLoadedAt = 0;
-      this._relevantStates = null;
-      this._loading = false;
+    if (oldDeviceId !== newDeviceId || oldFakeMode !== newFakeMode ||
+        oldPortsPerRow !== newConfig.ports_per_row) {
+      this._resetDeviceContext();
       if (this._hass && newDeviceId) {
         this._ensureLoaded();
         return;
@@ -319,6 +317,9 @@ class UnifiDeviceCard extends HTMLElement {
   set hass(hass) {
     const previousHass = this._hass;
     this._hass = hass;
+    if (previousHass && previousHass.connection !== hass?.connection) {
+      this._resetDeviceContext();
+    }
     this._ensureLoaded();
     const outletActionsChanged = this._finishConfirmedUpsOutletActions();
     this._log("trace", "hass update");
@@ -1400,23 +1401,61 @@ class UnifiDeviceCard extends HTMLElement {
     return (type === "switch" || type === "gateway") && rotate180;
   }
 
+  _resetDeviceContext() {
+    this._clearContextRetryTimer();
+    this._contextRetryAt = 0;
+    ++this._loadToken;
+    this._clearUptimeRefreshTimer();
+    this._ctx = null;
+    this._selectedKey = null;
+    this._fakeOutletStates.clear();
+    this._clearUpsOutletActions();
+    this._loadedDeviceId = null;
+    this._contextLoadedAt = 0;
+    this._relevantStates = null;
+    this._loading = false;
+  }
+
+  _clearContextRetryTimer() {
+    clearTimeout(this._contextRetryTimer);
+    this._contextRetryTimer = null;
+  }
+
+  _scheduleContextRetry() {
+    if (!this.isConnected || this._contextRetryTimer !== null) return;
+    this._contextRetryTimer = setTimeout(() => {
+      this._contextRetryTimer = null;
+      this._ensureLoaded();
+    }, Math.max(0, this._contextRetryAt - Date.now()));
+  }
+
   async _ensureLoaded() {
     if (!this._hass || !this._config?.device_id) return;
 
     const currentId = this._config.device_id;
     const refreshing = this._loadedDeviceId === currentId && !!this._ctx;
-    if (refreshing && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
+    if (refreshing && !this._contextRetryAt && Date.now() - this._contextLoadedAt < CONTEXT_REFRESH_INTERVAL) return;
     if (this._loading) return;
 
+    // Keep the deadline across navigation, but only run retries while mounted.
+    if (this._contextRetryAt && !this.isConnected) return;
+    if (Date.now() < this._contextRetryAt) {
+      this._scheduleContextRetry();
+      return;
+    }
+    this._clearContextRetryTimer();
+    this._contextRetryAt = 0;
     this._loading = true;
     this._log("debug", refreshing ? "refreshing device context" : "loading device context");
     if (!refreshing) this._render();
     const token = ++this._loadToken;
 
     try {
-      const ctx = await getDeviceContext(this._hass, currentId, this._config);
+      const { context: ctx, retryAt } = await loadDeviceContext(this._hass, currentId, this._config);
       if (token !== this._loadToken) return;
 
+      this._contextRetryAt = retryAt;
+      // Failed lists already use cached values. Honor removals in successful lists.
       this._ctx = ctx;
       // hass may have advanced while registry requests were pending.
       this._refreshTelemetrySelection();
@@ -1477,6 +1516,10 @@ class UnifiDeviceCard extends HTMLElement {
     }
 
     this._loading = false;
+    if (!this._contextRetryAt && !this._ctx && this._config.fake_device !== true) {
+      this._contextRetryAt = Date.now() + CONTEXT_REFRESH_INTERVAL;
+    }
+    if (this._contextRetryAt) this._scheduleContextRetry();
     this._render();
   }
 
@@ -4909,6 +4952,7 @@ function getEntitySuggestionDeviceId(hass, entityId) {
   if (!devices) return deviceId;
 
   const registryDevice = getFrontendRegistryItem(devices, deviceId);
+  if (isUnifiWlan(registryDevice)) return null;
   if (isUnifiPortOrOutletDevice(registryDevice)) return registryDevice.parent_device_id;
   return registryDevice ? deviceId : null;
 }

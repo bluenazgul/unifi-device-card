@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### 🐛 Bug Fixes
+
+- Exclude UniFi WLANs (SSIDs) from the device picker and card suggestions. Their client counts could make them appear as access points.
+- Apply device and control removals even when another registry request fails. Only the failed list falls back to its last available data.
+- Share registry requests across cards and the editor. Retry failed requests after 5, 10, 20 and then 30 seconds until recovery. The editor restores the device selection automatically. Cards retry missing devices after 31 seconds when all requests succeed.
+- Use Home Assistant's `config_entries/get` WebSocket command so the card can identify UniFi devices that rely on their configuration entry ([#341](https://github.com/bluenazgul/unifi-device-card/issues/341)).
+
+### ✨ Hints
+
+If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
+
+If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
+
+<a href="https://www.paypal.me/bluenazgul">
+  <img
+    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
+    alt="Donate with PayPal"
+    width="220"
+  />
+</a>
+
+<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
 ## [v1.0.8]
 
 ### ✨ Features
