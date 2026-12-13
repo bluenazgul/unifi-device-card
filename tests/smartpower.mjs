@@ -63,7 +63,7 @@ const hass = { language: "en", states, callService: async (...args) => serviceCa
   async callWS(message) {
     if (message.type === "config/device_registry/list") return devices;
     if (message.type === "config/entity_registry/list") return entities;
-    if (message.type === "config/config_entries") return [];
+    if (message.type === "config_entries/get") return [];
     throw new Error(`Unexpected WS request: ${message.type}`);
   },
 };

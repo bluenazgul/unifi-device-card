@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { parseHTML } from "linkedom";
 import { getFakeDevices } from "../src/model-registry.js";
+import { getAllData } from "../src/helpers.js";
 
 // Use a DOM implementation so identity, text updates and retained event
 // listeners are checked, rather than only comparing generated HTML strings.
@@ -103,7 +104,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
     callWS: async ({ type }) => {
       if (type === "config/device_registry/list") return devices;
       if (type === "config/entity_registry/list") return entities;
-      if (type === "config/config_entries") return [{ entry_id: "unifi", domain: "unifi" }];
+      if (type === "config_entries/get") return [{ entry_id: "unifi", domain: "unifi" }];
       throw new Error(`Unexpected registry request: ${type}`);
     },
   };
@@ -758,3 +759,367 @@ for (const model of ["UDMPRO", "U7PRO"]) {
     assert.ok(card.shadowRoot.querySelector("[data-action='reboot-device']"));
   });
 }
+
+function enableRetryClock(t) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100000 });
+  const original = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  t.after(() => { globalThis.ResizeObserver = original; });
+}
+
+test("#341: missing devices share registry requests and recover without another hass update", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let ready = false;
+  const requests = [];
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      requests.push(message.type);
+      if (!ready) return [];
+      return seed._hass.callWS(message);
+    },
+  };
+  const cards = [new Card(), new Card()];
+  for (const card of cards) {
+    document.body.appendChild(card);
+    t.after(() => card.remove());
+    card.setConfig({ device_id: "device" });
+    card.hass = { ...hass };
+  }
+  await flush();
+  const batch = ["config/device_registry/list", "config/entity_registry/list", "config_entries/get"];
+  assert.deepEqual(requests, batch);
+  ready = true;
+  for (let i = 0; i < 30; i++) {
+    t.mock.timers.tick(1000);
+    for (const card of cards) card.hass = { ...hass };
+    await flush();
+  }
+  assert.deepEqual(requests, batch);
+  assert.ok(cards.every((card) => !card._ctx && !card._loading));
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.deepEqual(requests, [...batch, ...batch]);
+  for (const card of cards) {
+    assert.equal(card._ctx.type, "gateway");
+    assert.equal(card._contextRetryTimer, null);
+  }
+});
+
+test("#341: retries pause on disconnect and configuration changes bypass a previous miss", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let calls = 0;
+  const hass = { ...seed._hass, connection: {}, callWS(message) {
+    calls++;
+    return seed._hass.callWS(message);
+  } };
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  card.setConfig({ device_id: "missing" });
+  card.hass = hass;
+  await flush();
+  card.remove();
+  assert.equal(card._contextRetryTimer, null);
+  t.mock.timers.tick(32000);
+  assert.equal(calls, 3);
+  document.body.appendChild(card);
+  await flush();
+  assert.equal(calls, 6);
+  assert.ok(card._contextRetryTimer);
+  card.setConfig({ device_id: "device" });
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  assert.equal(card._contextRetryTimer, null);
+  card.hass = { ...hass, connection: {}, callWS: async () => [] };
+  await flush();
+  assert.equal(card._ctx, null, "another connection must not inherit the previous registry");
+  card.hass = hass;
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+});
+
+test("#341: remounts reuse empty registry results and stale requests cannot reset a new device", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let calls = 0;
+  const empty = { states: {}, connection: {}, callWS: async () => { calls++; return []; } };
+  for (const id of ["missing", "other", "missing"]) {
+    const card = new Card();
+    card.setConfig({ device_id: id });
+    card.hass = { ...empty };
+    await flush();
+    assert.equal(card._ctx, null);
+  }
+  assert.equal(calls, 3);
+
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  const pending = Promise.withResolvers();
+  card.setConfig({ device_id: "missing" });
+  card.hass = { ...empty, connection: {}, callWS: () => pending.promise };
+  card.setConfig({ device_id: "device" });
+  card.hass = { ...seed._hass, connection: {} };
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  pending.resolve([]);
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  assert.equal(card._contextRetryTimer, null);
+});
+
+for (const failedType of ["config/device_registry/list", "config/entity_registry/list", "config_entries/get"]) {
+  test(`#341: retry only ${failedType} after five seconds, even with a partial context`, async (t) => {
+    enableRetryClock(t);
+    const { card: seed } = await fixture();
+    const requests = [];
+    let fail = true;
+    const hass = {
+      ...seed._hass,
+      connection: {},
+      async callWS(message) {
+        requests.push(message.type);
+        if (fail && message.type === failedType) throw new Error("Disconnected");
+        return seed._hass.callWS(message);
+      },
+    };
+    const cards = [new Card(), new Card()];
+    for (const card of cards) {
+      document.body.appendChild(card);
+      t.after(() => card.remove());
+      card.setConfig({ device_id: "device" });
+      card.hass = { ...hass };
+    }
+    await flush();
+    assert.equal(requests.length, 3);
+    assert.equal(Boolean(cards[0]._ctx), failedType !== "config/device_registry/list");
+    t.mock.timers.tick(4999);
+    for (const card of cards) card.hass = { ...hass };
+    await flush();
+    assert.equal(requests.length, 3);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.deepEqual(requests.slice(3), [failedType]);
+    fail = false;
+    t.mock.timers.tick(9999);
+    await flush();
+    assert.deepEqual(requests.slice(3), [failedType]);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.deepEqual(requests.slice(3), [failedType, failedType]);
+    for (const card of cards) {
+      assert.equal(card._ctx.cpu_utilization_entity, "sensor.cpu");
+      assert.equal(card._contextRetryTimer, null);
+    }
+  });
+}
+
+test("#341: preserve good lists and the rendered context through an outage, accept empty results on recovery", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let mode = "ready";
+  let calls = 0;
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      calls++;
+      if (mode === "offline") throw new Error("Disconnected");
+      if (mode === "empty") return [];
+      return seed._hass.callWS(message);
+    },
+  };
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  card.setConfig({ device_id: "device" });
+  card.hass = hass;
+  await flush();
+  const original = card._ctx;
+  const registry = await getAllData(hass);
+  mode = "offline";
+  t.mock.timers.tick(31000);
+  card.hass = { ...hass };
+  await flush();
+  assert.deepEqual(card._ctx, original);
+  assert.match(card.shadowRoot.innerHTML, /Office/);
+  assert.deepEqual(await getAllData(hass), registry);
+  assert.equal(calls, 6);
+  mode = "empty";
+  t.mock.timers.tick(5000);
+  await flush();
+  assert.equal(calls, 9);
+  assert.equal(card._ctx, null);
+  const empty = await getAllData(hass);
+  assert.deepEqual(empty.devices, []);
+  assert.deepEqual(empty.configEntries, []);
+  assert.equal(empty.allEntitiesByDevice.size, 0);
+  t.mock.timers.tick(29999);
+  await getAllData({ ...hass });
+  assert.equal(calls, 9);
+});
+
+test("entity suggestions skip UniFi WLAN services but keep AP client sensors", () => {
+  const suggestion = window.customCards.find((entry) => entry.type === "unifi-device-card");
+  const id = "sensor.unifi_guest_clients";
+  const hass = {
+    entities: { [id]: { device_id: "guest" } },
+    devices: { guest: { id: "guest", model: "UniFi WLAN", entry_type: "service" } },
+  };
+  assert.equal(suggestion.getEntitySuggestion(hass, id), null);
+  hass.devices.guest = { id: "guest", model: "U7 Pro", name: "UniFi WLAN" };
+  assert.equal(suggestion.getEntitySuggestion(hass, id)?.config.device_id, "guest");
+});
+
+test("#341: a config entry outage must not keep removed controls or devices visible", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let removed = "";
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      if (!removed) return seed._hass.callWS(message);
+      if (message.type === "config_entries/get") throw new Error("Disconnected");
+      if (message.type === "config/device_registry/list" && removed === "device") return [];
+      if (message.type === "config/entity_registry/list") {
+        return seed._hass.entities.filter((e) => e.entity_id !== "button.reboot");
+      }
+      return seed._hass.callWS(message);
+    },
+  };
+  const card = new Card();
+  document.body.appendChild(card);
+  t.after(() => card.remove());
+  card.setConfig({ device_id: "device" });
+  card.hass = hass;
+  await flush();
+  const reboot = () => card.shadowRoot.querySelector('[data-action="reboot-device"]');
+  assert.ok(reboot());
+  removed = "button";
+  t.mock.timers.tick(31000);
+  card.hass = { ...hass };
+  await flush();
+  assert.equal(card._ctx.type, "gateway");
+  assert.equal(reboot(), null);
+  removed = "device";
+  for (const delay of [5000, 10000, 20000]) {
+    t.mock.timers.tick(delay);
+    await flush();
+  }
+  assert.equal(card._ctx, null);
+  assert.ok(card.shadowRoot.querySelector(".empty-state"));
+});
+
+test("#341: card and editor share capped retries, recover the selection and reset the delay", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  let offline = true;
+  const attempts = [];
+  const hass = {
+    ...seed._hass,
+    connection: {},
+    async callWS(message) {
+      if (message.type === "config/device_registry/list") {
+        attempts.push(Date.now());
+        if (offline) throw new Error("Disconnected");
+      }
+      return seed._hass.callWS(message);
+    },
+  };
+  const editor = new Editor();
+  const card = new Card();
+  const config = { device_id: "device", name: "Keep me" };
+  for (const element of [editor, card]) {
+    document.body.appendChild(element);
+    t.after(() => element.remove());
+    element.setConfig({ ...config });
+    element.hass = { ...hass };
+  }
+  await flush();
+  for (const delay of [5000, 10000, 20000, 30000, 30000]) {
+    assert.equal(editor._loaded, false);
+    assert.equal(editor._retryAt, Date.now() + delay);
+    assert.equal(card._contextRetryAt, editor._retryAt);
+    const count = attempts.length;
+    t.mock.timers.tick(delay - 1);
+    editor.hass = { ...hass };
+    card.hass = { ...hass };
+    await flush();
+    assert.equal(attempts.length, count);
+    if (count === 5) offline = false;
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(attempts.length, count + 1);
+  }
+  assert.equal(editor._loaded, true);
+  assert.equal(editor._devices[0].id, "device");
+  assert.equal(editor._deviceCtx.type, "gateway");
+  assert.deepEqual(editor._config, config);
+  assert.ok(editor.shadowRoot.querySelector('#device_id option[value="device"][selected]'));
+  assert.equal(editor._retryTimer, null);
+  assert.equal(card._contextRetryTimer, null);
+  offline = true;
+  t.mock.timers.tick(31000);
+  card.hass = { ...hass };
+  await flush();
+  assert.equal(card._contextRetryAt, Date.now() + 5000);
+});
+
+test("#341: editor pauses retries when closed and accepts a successful empty list", async (t) => {
+  enableRetryClock(t);
+  let calls = 0;
+  let offline = true;
+  const editor = new Editor();
+  document.body.appendChild(editor);
+  t.after(() => editor.remove());
+  editor.setConfig({});
+  editor.hass = { states: {}, connection: {}, async callWS() {
+    calls++;
+    if (offline) throw new Error("Disconnected");
+    return [];
+  } };
+  await flush();
+  assert.ok(editor._retryTimer);
+  editor.remove();
+  assert.equal(editor._retryTimer, null);
+  t.mock.timers.tick(6000);
+  assert.equal(calls, 3);
+  offline = false;
+  document.body.appendChild(editor);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(calls, 6);
+  assert.equal(editor._loaded, true);
+  assert.deepEqual(editor._devices, []);
+  assert.equal(editor._retryTimer, null);
+});
+
+test("#341: editor ignores late responses and cancels retries when changing connections or modes", async (t) => {
+  enableRetryClock(t);
+  const { card: seed } = await fixture();
+  const editor = new Editor();
+  document.body.appendChild(editor);
+  t.after(() => editor.remove());
+  editor.setConfig({ device_id: "device" });
+  const pending = Promise.withResolvers();
+  editor.hass = { states: {}, connection: {}, callWS: () => pending.promise };
+  editor.hass = { ...seed._hass, connection: {} };
+  await flush();
+  pending.resolve([]);
+  await flush();
+  assert.equal(editor._deviceCtx.type, "gateway");
+  assert.equal(editor._devices[0].id, "device");
+  editor.hass = { states: {}, connection: {}, async callWS() { throw new Error("Disconnected"); } };
+  await flush();
+  assert.ok(editor._retryTimer);
+  editor.setConfig({ fake_device: true });
+  await flush();
+  assert.equal(editor._retryTimer, null);
+  assert.equal(editor._loaded, true);
+  assert.ok(editor._devices.every((device) => device.id.startsWith("fake:")));
+});

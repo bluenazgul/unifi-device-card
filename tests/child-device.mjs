@@ -116,7 +116,7 @@ const hass = {
       return [registeredDevice, child, otherDevice, legacyDevice];
     }
     if (message.type === "config/entity_registry/list") return registryEntities;
-    if (message.type === "config/config_entries") {
+    if (message.type === "config_entries/get") {
       return [
         { entry_id: child.config_entry_id, domain: "unifi" },
         { entry_id: otherDevice.config_entry_id, domain: "other" },
@@ -178,7 +178,7 @@ test("#330: parent, child, and mixed registry entries retain their hardware asso
       async callWS({ type }) {
         if (type === "config/device_registry/list") return devices;
         if (type === "config/entity_registry/list") return entities;
-        if (type === "config/config_entries") return [{ entry_id: config_entry_id, domain: "unifi" }];
+        if (type === "config_entries/get") return [{ entry_id: config_entry_id, domain: "unifi" }];
         throw new Error(`Unexpected WS call: ${type}`);
       },
     };
@@ -231,7 +231,7 @@ function portRegistry(device, portKeys, onChildDevices) {
     async callWS({ type }) {
       if (type === "config/device_registry/list") return onChildDevices ? [device, ...children] : [device];
       if (type === "config/entity_registry/list") return entities;
-      if (type === "config/config_entries") return [{ entry_id: device.config_entry_id, domain: "unifi" }];
+      if (type === "config_entries/get") return [{ entry_id: device.config_entry_id, domain: "unifi" }];
       throw new Error(`Unexpected WS call: ${type}`);
     },
   };
@@ -325,3 +325,26 @@ test("EF-Core binds each optical cage to its controller index without duplicatin
 });
 
 console.log("Child-device registry compatibility checks passed.");
+
+test("UniFi WLAN services with client counts are not physical access points", async () => {
+  const wlan = {
+    id: "guest", name: "Guest", name_by_user: "Office AP", model: "UniFi WLAN",
+    manufacturer: "Ubiquiti Networks", entry_type: "service", config_entry_id: "network",
+  };
+  const ap = {
+    id: "ap", name: "Guest WLAN", model_id: "U7PRO", config_entry_id: "network",
+  };
+  const lists = {
+    "config/device_registry/list": [wlan, ap],
+    "config/entity_registry/list": [
+      { device_id: wlan.id, entity_id: "sensor.guest_clients", translation_key: "wlan_clients" },
+      { device_id: ap.id, entity_id: "sensor.ap_clients", translation_key: "device_clients" },
+    ],
+    "config_entries/get": [{ entry_id: "network", domain: "unifi" }],
+  };
+  const hass = { states: {}, callWS: async ({ type }) => lists[type] };
+  assert.deepEqual((await getUnifiDevices(hass)).map((device) => device.id), [ap.id]);
+  assert.equal(await getDeviceContext(hass, wlan.id), null);
+  assert.equal((await getDeviceContext(hass, ap.id)).type, "access_point");
+  assert.equal(classifyDeviceType(buildNormalizedDeviceIdentity(wlan), { ap_stats: true }), "unknown");
+});
