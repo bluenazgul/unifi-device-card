@@ -1123,3 +1123,29 @@ test("#341: editor ignores late responses and cancels retries when changing conn
   assert.equal(editor._loaded, true);
   assert.ok(editor._devices.every((device) => device.id.startsWith("fake:")));
 });
+
+test("port tooltips drop absent trackers with retained attributes and restore them on return", async () => {
+  const { card } = await fixture();
+  const attrs = { sw_mac: mac, switch_port: 1, friendly_name: "Desk PC" };
+  for (const presence of ["home", "not_home", "home"]) {
+    update(card, { "device_tracker.desk": state(presence, attrs) });
+    assert.equal(card.shadowRoot.innerHTML.includes("Desk PC"), presence === "home");
+    assert.equal(card._buildPortClientIndex().get(1)?.count ?? 0, presence === "home" ? 1 : 0);
+  }
+});
+
+test("port tooltips follow external trackers when hass wrappers share a live states getter", async () => {
+  const { card } = await fixture();
+  let states = card._hass.states;
+  const refresh = () => {
+    card.hass = { ...card._hass, get states() { return states; } };
+  };
+  refresh();
+  states = { ...states, "device_tracker.desk": state("home", { sw_mac: mac, switch_port: 1, friendly_name: "Desk PC" }) };
+  refresh();
+  assert.ok(card.shadowRoot.innerHTML.includes("Desk PC"));
+  states = { ...states };
+  delete states["device_tracker.desk"];
+  refresh();
+  assert.ok(!card.shadowRoot.innerHTML.includes("Desk PC"));
+});
