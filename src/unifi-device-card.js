@@ -86,6 +86,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._contextRetryAt = 0;
     this._contextRetryTimer = null;
     this._relevantStates = null;
+    this._lastStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
     this._lastMeasuredWidth = 0;
@@ -996,6 +997,8 @@ class UnifiDeviceCard extends HTMLElement {
 
     const byPort = new Map();
     for (const [entityId, obj] of Object.entries(this._hass.states)) {
+      const isTracker = entityId.startsWith("device_tracker.");
+      if (isTracker && obj?.state === "not_home") continue;
       const attrs = obj?.attributes || {};
       if (!this._matchesParentDevice(attrs, deviceMac)) continue;
 
@@ -1007,7 +1010,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
       const entry = byPort.get(port);
 
-      if (entityId.startsWith("device_tracker.")) {
+      if (isTracker) {
         const name = this._extractClientNameFromStateObj(obj, entityId);
         if (name) entry.names.add(name);
       }
@@ -1115,10 +1118,14 @@ class UnifiDeviceCard extends HTMLElement {
 
   _hasRelevantStateChanges(previousHass, nextHass) {
     const entityIds = this._relevantStateEntityIds();
+    // A live getter on previousHass can already point at the new states.
+    const previousStates = this._lastStates || {};
+    const nextStates = nextHass?.states || {};
+    this._lastStates = nextStates;
     const previousRelevantStates = this._relevantStates;
     // Keep our own entity references: wrappers can reuse hass or its states
     // map and replace entries before calling the setter again.
-    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextHass?.states?.[id]]));
+    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextStates[id]]));
 
     if (previousHass?.language !== nextHass?.language ||
         previousHass?.locale !== nextHass?.locale ||
@@ -1134,8 +1141,6 @@ class UnifiDeviceCard extends HTMLElement {
     // Check both snapshots so joining, moving and removed clients update too.
     const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
     if (deviceMac) {
-      const previousStates = previousHass?.states || {};
-      const nextStates = nextHass?.states || {};
       for (const id of new Set([...Object.keys(previousStates), ...Object.keys(nextStates)])) {
         const previous = previousStates[id];
         const next = nextStates[id];
@@ -1413,6 +1418,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
     this._relevantStates = null;
+    this._lastStates = null;
     this._loading = false;
   }
 
