@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.7353cfe */
+/* UniFi Device Card 0.0.0-dev.1ca1354 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -8675,7 +8675,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.7353cfe";
+var VERSION = "0.0.0-dev.1ca1354";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -8712,6 +8712,7 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._contextRetryAt = 0;
     this._contextRetryTimer = null;
     this._relevantStates = null;
+    this._lastStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
     this._lastMeasuredWidth = 0;
@@ -9430,6 +9431,8 @@ var UnifiDeviceCard = class extends HTMLElement {
     if (!deviceMac || !this._hass?.states) return /* @__PURE__ */ new Map();
     const byPort = /* @__PURE__ */ new Map();
     for (const [entityId, obj] of Object.entries(this._hass.states)) {
+      const isTracker = entityId.startsWith("device_tracker.");
+      if (isTracker && obj?.state === "not_home") continue;
       const attrs = obj?.attributes || {};
       if (!this._matchesParentDevice(attrs, deviceMac)) continue;
       const port = this._extractPortFromAttributes(attrs, entityId);
@@ -9438,7 +9441,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         byPort.set(port, { count: 0, names: /* @__PURE__ */ new Set() });
       }
       const entry = byPort.get(port);
-      if (entityId.startsWith("device_tracker.")) {
+      if (isTracker) {
         const name = this._extractClientNameFromStateObj(obj, entityId);
         if (name) entry.names.add(name);
       }
@@ -9528,8 +9531,11 @@ var UnifiDeviceCard = class extends HTMLElement {
   }
   _hasRelevantStateChanges(previousHass, nextHass) {
     const entityIds = this._relevantStateEntityIds();
+    const previousStates = this._lastStates || {};
+    const nextStates = nextHass?.states || {};
+    this._lastStates = nextStates;
     const previousRelevantStates = this._relevantStates;
-    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextHass?.states?.[id]]));
+    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextStates[id]]));
     if (previousHass?.language !== nextHass?.language || previousHass?.locale !== nextHass?.locale || previousHass?.formatEntityName !== nextHass?.formatEntityName) return true;
     if (!previousRelevantStates || !entityIds.size) return true;
     for (const id of entityIds) {
@@ -9537,8 +9543,6 @@ var UnifiDeviceCard = class extends HTMLElement {
     }
     const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
     if (deviceMac) {
-      const previousStates = previousHass?.states || {};
-      const nextStates = nextHass?.states || {};
       for (const id of /* @__PURE__ */ new Set([...Object.keys(previousStates), ...Object.keys(nextStates)])) {
         const previous = previousStates[id];
         const next = nextStates[id];
@@ -9731,6 +9735,7 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
     this._relevantStates = null;
+    this._lastStates = null;
     this._loading = false;
   }
   _clearContextRetryTimer() {
