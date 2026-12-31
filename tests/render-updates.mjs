@@ -1197,3 +1197,39 @@ test("gateway speedtest only shows enabled results for this device", async () =>
   assert.doesNotMatch(metrics, /Upload/);
   assert.deepEqual(calls, []);
 });
+
+test("network metric visibility follows the device-specific editor checkbox", async () => {
+  for (const [model, option, key] of [
+    ["U7PRO", "show_uplink_metrics", "device_uplink_rx_rate"],
+    ["UDMPRO", "show_speedtest", "speedtest_download"],
+    ["USW48P", null, null],
+  ]) {
+    const { card } = await fixture(model, {}, false, [{ entity_id: "sensor.rate", translation_key: key }]);
+    update(card, { "sensor.rate": state(120) });
+    const editor = new Editor();
+    editor._hass = { language: "de", states: {} };
+    editor._deviceCtx = card._ctx;
+    editor._config = { device_id: "device", name: "Office" };
+    editor._render();
+    const controls = editor.shadowRoot.querySelectorAll("#show_uplink_metrics, #show_speedtest");
+    assert.equal(controls.length, option ? 1 : 0);
+    if (!option) continue;
+    assert.equal(controls[0].id, option);
+    assert.ok(controls[0].hasAttribute("checked"));
+    assert.ok(card.shadowRoot.querySelector(".network-metrics"));
+    editor._dispatchConfig = (config) => {
+      editor._config = config;
+      card.setConfig(config);
+    };
+    for (const checked of [false, true]) {
+      const input = editor.shadowRoot.getElementById(option);
+      input.checked = checked;
+      input.dispatchEvent(new window.Event("change"));
+      assert.equal(editor._config[option], checked ? undefined : false);
+      assert.equal(editor._config.name, "Office");
+      assert.equal(!!card.shadowRoot.querySelector(".network-metrics"), checked);
+      editor._render();
+      assert.equal(editor.shadowRoot.getElementById(option).hasAttribute("checked"), checked);
+    }
+  }
+});

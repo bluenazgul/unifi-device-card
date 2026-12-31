@@ -742,6 +742,8 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _renderNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === false) return "";
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === false) return "";
     const metrics = this._ctx?.network_metrics;
     if (!metrics || !Object.keys(metrics).length) return "";
     const labels = {

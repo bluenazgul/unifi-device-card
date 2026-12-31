@@ -4,7 +4,7 @@
 
 ### ✨ Features
 
-- Show available uplink RX/TX rates and active MLO link counts on access points, and the latest speedtest results on gateways. Missing readings stay hidden.
+- Show available uplink RX/TX rates and active MLO link counts on access points, and the latest speedtest results on gateways. Missing readings stay hidden. Each card can hide this section in the visual editor.
 
 ### 🐛 Bug Fixes
 
