@@ -4,6 +4,7 @@
 
 ### ✨ Features
 
+- Adjust card text size from 80% to 200% and optionally use theme fonts in the visual editor or YAML ([#349](https://github.com/bluenazgul/unifi-device-card/issues/349)).
 - Show available uplink RX/TX rates and active MLO link counts on access points, and the latest speedtest results on gateways. Missing readings stay hidden. Both options are off by default and can be enabled in the visual editor.
 
 ### 🐛 Bug Fixes

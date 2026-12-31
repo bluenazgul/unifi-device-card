@@ -1236,3 +1236,44 @@ test("network metric visibility follows the device-specific editor checkbox", as
     }
   }
 });
+
+test("font controls preserve network settings and remove default values on reset", async () => {
+  const { card } = await fixture();
+  const editor = new Editor();
+  editor._hass = { language: "de", states: {} };
+  editor._deviceCtx = card._ctx;
+  editor._config = { device_id: "device", show_speedtest: true };
+  editor._dispatchConfig = (config) => {
+    editor._config = config;
+    card.setConfig(config);
+    editor._render();
+  };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  assert.equal(field("font_scale").value, "100");
+  assert.ok(!field("use_theme_font").hasAttribute("checked"));
+  for (const scale of [150, 100]) {
+    const slider = field("font_scale");
+    slider.value = String(scale);
+    slider.dispatchEvent(new window.Event("input"));
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, `${scale}%`);
+    slider.dispatchEvent(new window.Event("change"));
+    const toggle = field("use_theme_font");
+    toggle.checked = scale !== 100;
+    toggle.dispatchEvent(new window.Event("change"));
+    assert.equal(editor._config.font_scale, scale === 100 ? undefined : scale);
+    assert.equal(editor._config.use_theme_font, scale === 100 ? undefined : true);
+    assert.equal(editor._config.show_speedtest, true);
+    const css = card.shadowRoot.querySelector("style").textContent;
+    assert.ok(css.includes(`--udc-font-scale: ${scale / 100};`));
+    assert.equal(css.includes("--ha-font-family-body"), scale !== 100);
+  }
+});
+
+test("font scale is bounded and rounded for manual YAML settings", async () => {
+  const { card } = await fixture();
+  for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
+    card.setConfig({ device_id: "device", font_scale: value });
+    assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+  }
+});

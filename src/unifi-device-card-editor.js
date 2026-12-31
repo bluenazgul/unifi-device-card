@@ -9,6 +9,7 @@ import {
   isOutletDeviceType,
   mergePortsWithLayout,
   loadUnifiDevices,
+  normalizeFontScale,
   normalizeUpsLayout,
 } from "./helpers.js";
 import { t } from "./translations.js";
@@ -638,6 +639,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
     if (!next.ports_per_row) delete next.ports_per_row;
     next.port_size = clampPortSize(next.port_size);
     if (next.port_size === 36) delete next.port_size;
+    next.font_scale = normalizeFontScale(next.font_scale);
+    if (next.font_scale === 100) delete next.font_scale;
+    if (next.use_theme_font !== true) delete next.use_theme_font;
     next.ap_scale = clampApScale(next.ap_scale);
     if (next.ap_scale === 100) delete next.ap_scale;
     if (next.ap_compact_view !== true) delete next.ap_compact_view;
@@ -1495,6 +1499,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const activePickerHex = this._resolveSlotPickerHex(activeColorSlot);
     const portsPerRow = this._config?.ports_per_row || "";
     const portSize = clampPortSize(this._config?.port_size);
+    const fontScale = normalizeFontScale(this._config?.font_scale);
     const apScale = clampApScale(this._config?.ap_scale);
     const apCompactView = this._config?.ap_compact_view === true;
     const apCompactShowHeaderTelemetry = showTelemetry && this._config?.ap_compact_show_header_telemetry === true;
@@ -1597,6 +1602,15 @@ class UnifiDeviceCardEditor extends HTMLElement {
             <span>${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_text" : isUpsDevice ? "editor_ups_telemetry_text" : "editor_telemetry_toggle_text"))}</span>
           </label>
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
+        </div>
+
+        <div class="field">
+          <label for="font_scale">${escapeHtml(this._t("editor_font_scale"))} · <output for="font_scale">${fontScale}%</output></label>
+          <input id="font_scale" type="range" min="80" max="200" step="5" value="${fontScale}">
+          <label class="checkbox-row">
+            <input id="use_theme_font" type="checkbox" ${this._config?.use_theme_font === true ? "checked" : ""}>
+            <span>${escapeHtml(this._t("editor_use_theme_font"))}</span>
+          </label>
         </div>
 
         ${metricOption ? `
@@ -1964,6 +1978,13 @@ class UnifiDeviceCardEditor extends HTMLElement {
       ?.addEventListener("change", (ev) => this._onForceSequentialPortsChange(ev));
     this.shadowRoot.getElementById("port_size")
       ?.addEventListener("change", (ev) => this._onPortSizeInput(ev));
+    const fontSlider = this.shadowRoot.getElementById("font_scale");
+    fontSlider?.addEventListener("input", () => {
+      this.shadowRoot.querySelector('output[for="font_scale"]').textContent = `${fontSlider.value}%`;
+    });
+    fontSlider?.addEventListener("change", () => this._emitConfig({ font_scale: fontSlider.value }));
+    this.shadowRoot.getElementById("use_theme_font")
+      ?.addEventListener("change", (ev) => this._emitConfig({ use_theme_font: ev.target.checked }));
     this.shadowRoot.getElementById("ap_scale")
       ?.addEventListener("change", (ev) => this._onApScaleInput(ev));
     this.shadowRoot.getElementById("device_layout")
