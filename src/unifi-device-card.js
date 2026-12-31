@@ -741,6 +741,44 @@ class UnifiDeviceCard extends HTMLElement {
     return { ledEntity, ledEnabled, ringColor };
   }
 
+  _enabledNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === true) return this._ctx.network_metrics;
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === true) return this._ctx.network_metrics;
+    return null;
+  }
+
+  _renderNetworkMetrics() {
+    const metrics = this._enabledNetworkMetrics();
+    if (!metrics || !Object.keys(metrics).length) return "";
+    const labels = {
+      device_uplink_rx_rate: "RX",
+      device_uplink_tx_rate: "TX",
+      device_uplink_mlo_links: "MLO",
+      speedtest_download: "Download",
+      speedtest_upload: "Upload",
+      speedtest_ping: "Ping",
+    };
+    const items = [];
+    for (const [key, id] of Object.entries(metrics)) {
+      const obj = this._hass?.states?.[id];
+      const raw = String(obj?.state ?? "").trim();
+      const number = Number(raw);
+      if (!raw || !Number.isFinite(number) || number < 0) continue;
+      const unit = obj.attributes?.unit_of_measurement;
+      const value = this._hass.formatEntityState?.(obj) || (unit ? `${number} ${unit}` : String(number));
+      items.push(`<div class="detail-item">
+        <div class="detail-label">${labels[key]}</div>
+        <div class="detail-value">${this._escapeHtml(value)}</div>
+      </div>`);
+    }
+    if (!items.length) return "";
+    const title = this._ctx.type === "gateway" ? "Speedtest" : this._t("uplink");
+    return `<div class="section network-metrics">
+      <div class="detail-title">${this._escapeHtml(title)}</div>
+      <div class="network-values">${items.join("")}</div>
+    </div>`;
+  }
+
   _apUplinkText(uplink) {
     if (!uplink) return null;
     const deviceLabel = String(uplink.via_device_name || uplink.via_mac || "").trim();
@@ -1086,6 +1124,7 @@ class UnifiDeviceCard extends HTMLElement {
       "led_color_entity",
       "reboot_entity",
     ];
+    for (const id of Object.values(this._enabledNetworkMetrics() || {})) ids.add(id);
     for (const key of directEntityKeys) {
       const entityId = this._ctx?.[key];
       if (entityId) ids.add(entityId);
@@ -4239,6 +4278,16 @@ class UnifiDeviceCard extends HTMLElement {
         vertical-align: 1px;
       }
 
+      .network-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+
+      .network-values .detail-item {
+        flex: 1 0 auto;
+      }
+
       .detail-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -4636,6 +4685,7 @@ class UnifiDeviceCard extends HTMLElement {
             </div>
           </div>
 
+          ${this._renderNetworkMetrics()}
           ${showVisualPanel ? this._renderIntegratedPortSection(this._ctx) : ""}
         </ha-card>`, headerMetrics)) return;
 
@@ -4822,6 +4872,7 @@ class UnifiDeviceCard extends HTMLElement {
           ${panelContentHtml}
         </div>
 
+        ${this._renderNetworkMetrics()}
         ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${detail}</div>` : ""}
       </ha-card>`, headerMetrics)) return;
 

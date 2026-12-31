@@ -595,6 +595,8 @@ class UnifiDeviceCardEditor extends HTMLElement {
     if (next.show_panel !== false) delete next.show_panel;
     if (next.show_header !== false) delete next.show_header;
     if (next.show_header_button !== false) delete next.show_header_button;
+    if (next.show_uplink_metrics !== true) delete next.show_uplink_metrics;
+    if (next.show_speedtest !== true) delete next.show_speedtest;
     if (next.show_panel_label !== false) delete next.show_panel_label;
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
@@ -1452,6 +1454,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const selectedDevice = this._devices.find((d) => d.id === deviceValue) || null;
     const selectedType = this._deviceCtx?.type || selectedDevice?.type || null;
     const isApDevice = selectedType === "access_point";
+    const metricOption = isApDevice ? "show_uplink_metrics" : selectedType === "gateway" ? "show_speedtest" : null;
     const isSwitchDevice = selectedType === "switch";
     const isUpsDevice = selectedType === "ups";
     const isPowerDevice = selectedType === "power_distribution";
@@ -1595,6 +1598,14 @@ class UnifiDeviceCardEditor extends HTMLElement {
           </label>
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
+
+        ${metricOption ? `
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="${metricOption}" type="checkbox" ${this._config?.[metricOption] === true ? "checked" : ""}>
+            <span>${escapeHtml(this._t(`editor_${metricOption}_text`))}</span>
+          </label>
+        </div>` : ""}
 
         <div class="field">
           <label class="checkbox-row">
@@ -1897,6 +1908,10 @@ class UnifiDeviceCardEditor extends HTMLElement {
     for (const key of ["show_header", "show_header_button", "show_panel_label", "confirm_restart_actions"]) {
       this.shadowRoot.getElementById(key)
         ?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? undefined : false }));
+    }
+    if (metricOption) {
+      this.shadowRoot.getElementById(metricOption)
+        ?.addEventListener("change", (ev) => this._emitConfig({ [metricOption]: ev.target.checked }));
     }
     this.shadowRoot.getElementById("show_telemetry")
       ?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
