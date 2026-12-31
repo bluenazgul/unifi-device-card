@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.d3e27d0 */
+/* UniFi Device Card 0.0.0-dev.21a5e33 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -3260,6 +3260,20 @@ function pickAttribute(attrs, keys = []) {
   }
   return null;
 }
+var NETWORK_METRICS = {
+  access_point: ["device_uplink_rx_rate", "device_uplink_tx_rate", "device_uplink_mlo_links"],
+  gateway: ["speedtest_download", "speedtest_upload", "speedtest_ping"]
+};
+function discoverNetworkMetrics(type, entities) {
+  const metrics = {};
+  for (const key of NETWORK_METRICS[type] || []) {
+    const sensor = entities.find(
+      (entity) => entity.entity_id.startsWith("sensor.") && entity.platform === "unifi" && (entity.translation_key === key || entity.unique_id?.startsWith(`${key}-`))
+    );
+    if (sensor) metrics[key] = sensor.entity_id;
+  }
+  return metrics;
+}
 function discoverApUplinkEntities(entities) {
   const result = {
     uplink_mac_entity: null,
@@ -4218,6 +4232,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
     online_entity: getDeviceOnlineEntity(directEntities),
     ...deviceStats,
     ap_uplink: apUplink,
+    network_metrics: discoverNetworkMetrics(type, directEntities),
     reboot_entity: getDeviceRebootEntity(directEntities),
     ...telemetry,
     outlet_entities: getDeviceOutletEntities(allEntities, identity),
@@ -4659,6 +4674,12 @@ function getPortSpeedText(hass, port) {
   if (!s || s === "unavailable" || s === "unknown") return null;
   return s;
 }
+function normalizeFontScale(value) {
+  if (typeof value !== "number" && typeof value !== "string") return 100;
+  const scale = Number(value);
+  if (!String(value).trim() || !Number.isFinite(scale)) return 100;
+  return Math.max(80, Math.min(200, Math.round(scale / 5) * 5));
+}
 
 // src/translations.js
 var TRANSLATIONS = {
@@ -4775,9 +4796,14 @@ var TRANSLATIONS = {
     editor_name_label: "Display name text",
     editor_name_hint: "Optional \u2014 updates automatically when switching devices unless you changed it manually",
     editor_header_label: "Header",
+    editor_font_scale: "Font size",
+    editor_reset_font_scale: "Reset font size",
+    editor_use_theme_font: "Use theme font",
     editor_show_header_text: "Show model and firmware",
     editor_show_header_button_text: "Show header buttons and port badge",
     editor_show_panel_label_text: "Show front panel label",
+    editor_show_uplink_metrics_text: "Show uplink rates and MLO links",
+    editor_show_speedtest_text: "Show speedtest results",
     editor_telemetry_toggle_label: "Header telemetry",
     editor_telemetry_toggle_text: "Show telemetry data in the card header",
     editor_telemetry_toggle_hint: "Enabled by default. Disable to hide CPU, memory, and temperature rows in the header.",
@@ -4868,10 +4894,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "Default: var(--card-background-color)",
     editor_bg_opacity_label: "Card transparency",
     editor_bg_opacity_hint: "0% = fully transparent, 100% = fully opaque",
-    editor_colors_open: "Change colors",
-    editor_colors_open_hint: "Open advanced color editor with live preview and per-area color pickers.",
+    editor_colors_open: "Customize appearance",
+    editor_colors_open_hint: "Preview fonts, colors and background opacity.",
     editor_colors_back: "Back to editor",
-    editor_colors_apply: "Apply colors",
+    editor_colors_apply: "Apply changes",
     editor_colors_step_hint: "Tip: Click any area to open the color picker dialog.",
     editor_colors_reset_slot: "Reset this color",
     editor_colors_reset_all: "Reset all colors",
@@ -5039,9 +5065,14 @@ var TRANSLATIONS = {
     editor_name_label: "Text f\xFCr den Anzeigenamen",
     editor_name_hint: "Optional \u2014 wird beim Ger\xE4tewechsel automatisch aktualisiert, solange du ihn nicht manuell ge\xE4ndert hast",
     editor_header_label: "Header",
+    editor_font_scale: "Schriftgr\xF6\xDFe",
+    editor_reset_font_scale: "Schriftgr\xF6\xDFe zur\xFCcksetzen",
+    editor_use_theme_font: "Schriftart des Themes verwenden",
     editor_show_header_text: "Modell und Firmware anzeigen",
     editor_show_header_button_text: "Header-Schaltfl\xE4chen und Port-Badge anzeigen",
     editor_show_panel_label_text: "Frontpanel-Beschriftung anzeigen",
+    editor_show_uplink_metrics_text: "Uplink-Raten und MLO-Links anzeigen",
+    editor_show_speedtest_text: "Speedtest-Ergebnisse anzeigen",
     editor_telemetry_toggle_label: "Header-Telemetrie",
     editor_telemetry_toggle_text: "Telemetriedaten im Karten-Header anzeigen",
     editor_telemetry_toggle_hint: "Standardm\xE4\xDFig aktiviert. Deaktivieren blendet CPU-, Speicher- und Temperaturzeilen im Header aus.",
@@ -5132,10 +5163,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "Standard: var(--card-background-color)",
     editor_bg_opacity_label: "Karten-Transparenz",
     editor_bg_opacity_hint: "0% = vollst\xE4ndig transparent, 100% = vollst\xE4ndig deckend",
-    editor_colors_open: "Farben \xE4ndern",
-    editor_colors_open_hint: "\xD6ffnet den erweiterten Farb-Editor mit Live-Vorschau und Bereichs-Pickern.",
+    editor_colors_open: "Darstellung anpassen",
+    editor_colors_open_hint: "Schrift, Farben und Hintergrunddeckkraft mit Vorschau anpassen.",
     editor_colors_back: "Zur\xFCck zum Editor",
-    editor_colors_apply: "Farben \xFCbernehmen",
+    editor_colors_apply: "\xC4nderungen \xFCbernehmen",
     editor_colors_step_hint: "Tipp: Klicke auf einen Bereich, um den Color-Picker zu \xF6ffnen.",
     editor_colors_reset_slot: "Diese Farbe zur\xFCcksetzen",
     editor_colors_reset_all: "Alle Farben zur\xFCcksetzen",
@@ -5303,9 +5334,14 @@ var TRANSLATIONS = {
     editor_name_label: "Tekst voor de weergavenaam",
     editor_name_hint: "Optioneel \u2014 wordt automatisch bijgewerkt bij het wisselen van apparaat zolang je hem niet handmatig hebt aangepast",
     editor_header_label: "Kop",
+    editor_font_scale: "Lettergrootte",
+    editor_reset_font_scale: "Lettergrootte herstellen",
+    editor_use_theme_font: "Lettertype van het thema gebruiken",
     editor_show_header_text: "Model en firmware tonen",
     editor_show_header_button_text: "Kopknoppen en poortbadge tonen",
     editor_show_panel_label_text: "Frontpaneellabel tonen",
+    editor_show_uplink_metrics_text: "Uplinksnelheden en MLO-links tonen",
+    editor_show_speedtest_text: "Speedtestresultaten tonen",
     editor_telemetry_toggle_label: "Headertelemetrie",
     editor_telemetry_toggle_text: "Telemetriegegevens in de kaartkop tonen",
     editor_telemetry_toggle_hint: "Standaard ingeschakeld. Uitschakelen verbergt CPU-, geheugen- en temperatuurregels in de kop.",
@@ -5396,10 +5432,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "Standaard: var(--card-background-color)",
     editor_bg_opacity_label: "Kaarttransparantie",
     editor_bg_opacity_hint: "0% = volledig transparant, 100% = volledig ondoorzichtig",
-    editor_colors_open: "Kleuren wijzigen",
-    editor_colors_open_hint: "Open geavanceerde kleureneditor met live preview en kleurkiezers per onderdeel.",
+    editor_colors_open: "Weergave aanpassen",
+    editor_colors_open_hint: "Bekijk een voorbeeld van lettertypen, kleuren en achtergronddekking.",
     editor_colors_back: "Terug naar editor",
-    editor_colors_apply: "Kleuren toepassen",
+    editor_colors_apply: "Wijzigingen toepassen",
     editor_colors_step_hint: "Tip: Klik op een onderdeel om de kleurkiezer te openen.",
     editor_colors_reset_slot: "Deze kleur resetten",
     editor_colors_reset_all: "Alle kleuren resetten",
@@ -5564,9 +5600,14 @@ var TRANSLATIONS = {
     editor_name_label: "Nom d'affichage",
     editor_name_hint: "Optionnel \u2014 par d\xE9faut le nom de l'appareil",
     editor_header_label: "En-t\xEAte",
+    editor_font_scale: "Taille du texte",
+    editor_reset_font_scale: "R\xE9initialiser la taille du texte",
+    editor_use_theme_font: "Utiliser la police du th\xE8me",
     editor_show_header_text: "Afficher le mod\xE8le et le firmware",
     editor_show_header_button_text: "Afficher les boutons et le compteur de ports",
     editor_show_panel_label_text: "Afficher le libell\xE9 du panneau avant",
+    editor_show_uplink_metrics_text: "Afficher les d\xE9bits de liaison montante et les liens MLO",
+    editor_show_speedtest_text: "Afficher les r\xE9sultats du test de d\xE9bit",
     editor_telemetry_toggle_label: "T\xE9l\xE9m\xE9trie d\u2019en-t\xEAte",
     editor_telemetry_toggle_text: "Afficher les donn\xE9es de t\xE9l\xE9m\xE9trie dans l\u2019en-t\xEAte",
     editor_telemetry_toggle_hint: "Activ\xE9 par d\xE9faut. D\xE9sactivez pour masquer les lignes CPU, m\xE9moire et temp\xE9rature dans l\u2019en-t\xEAte.",
@@ -5657,10 +5698,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "D\xE9faut : var(--card-background-color)",
     editor_bg_opacity_label: "Transparence de la carte",
     editor_bg_opacity_hint: "0 % = enti\xE8rement transparent, 100 % = enti\xE8rement opaque",
-    editor_colors_open: "Modifier les couleurs",
-    editor_colors_open_hint: "Ouvre l\u2019\xE9diteur avanc\xE9 avec aper\xE7u en direct et s\xE9lecteurs par zone.",
+    editor_colors_open: "Personnaliser l\u2019apparence",
+    editor_colors_open_hint: "Pr\xE9visualisez la police, les couleurs et l\u2019opacit\xE9 du fond.",
     editor_colors_back: "Retour \xE0 l\u2019\xE9diteur",
-    editor_colors_apply: "Appliquer les couleurs",
+    editor_colors_apply: "Appliquer les modifications",
     editor_colors_step_hint: "Astuce : cliquez sur une zone pour ouvrir le s\xE9lecteur.",
     editor_colors_reset_slot: "R\xE9initialiser cette couleur",
     editor_colors_reset_all: "R\xE9initialiser toutes les couleurs",
@@ -5825,9 +5866,14 @@ var TRANSLATIONS = {
     editor_name_label: "Nombre para mostrar",
     editor_name_hint: "Opcional \u2014 por defecto, el nombre del dispositivo",
     editor_header_label: "Encabezado",
+    editor_font_scale: "Tama\xF1o de letra",
+    editor_reset_font_scale: "Restablecer tama\xF1o de letra",
+    editor_use_theme_font: "Usar la fuente del tema",
     editor_show_header_text: "Mostrar modelo y firmware",
     editor_show_header_button_text: "Mostrar botones y contador de puertos",
     editor_show_panel_label_text: "Mostrar etiqueta del panel frontal",
+    editor_show_uplink_metrics_text: "Mostrar velocidades de enlace ascendente y enlaces MLO",
+    editor_show_speedtest_text: "Mostrar resultados de la prueba de velocidad",
     editor_telemetry_toggle_label: "Telemetr\xEDa del encabezado",
     editor_telemetry_toggle_text: "Mostrar datos de telemetr\xEDa en el encabezado",
     editor_telemetry_toggle_hint: "Activado por defecto. Desact\xEDvalo para ocultar CPU, memoria y temperatura en el encabezado.",
@@ -5918,10 +5964,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "Predeterminado: var(--card-background-color)",
     editor_bg_opacity_label: "Transparencia de la tarjeta",
     editor_bg_opacity_hint: "0% = totalmente transparente, 100% = totalmente opaco",
-    editor_colors_open: "Cambiar colores",
-    editor_colors_open_hint: "Abre el editor avanzado con vista previa en vivo y selectores por zona.",
+    editor_colors_open: "Personalizar apariencia",
+    editor_colors_open_hint: "Previsualiza la fuente, los colores y la opacidad del fondo.",
     editor_colors_back: "Volver al editor",
-    editor_colors_apply: "Aplicar colores",
+    editor_colors_apply: "Aplicar cambios",
     editor_colors_step_hint: "Consejo: haz clic en una zona para abrir el selector de color.",
     editor_colors_reset_slot: "Restablecer este color",
     editor_colors_reset_all: "Restablecer todos los colores",
@@ -6086,9 +6132,14 @@ var TRANSLATIONS = {
     editor_name_label: "Nome visualizzato",
     editor_name_hint: "Opzionale \u2014 per impostazione predefinita il nome del dispositivo",
     editor_header_label: "Intestazione",
+    editor_font_scale: "Dimensione del testo",
+    editor_reset_font_scale: "Ripristina dimensione del testo",
+    editor_use_theme_font: "Usa il carattere del tema",
     editor_show_header_text: "Mostra modello e firmware",
     editor_show_header_button_text: "Mostra pulsanti e contatore delle porte",
     editor_show_panel_label_text: "Mostra etichetta del pannello frontale",
+    editor_show_uplink_metrics_text: "Mostra velocit\xE0 di uplink e collegamenti MLO",
+    editor_show_speedtest_text: "Mostra risultati dello speed test",
     editor_telemetry_toggle_label: "Telemetria header",
     editor_telemetry_toggle_text: "Mostra i dati di telemetria nell\u2019header",
     editor_telemetry_toggle_hint: "Abilitato per default. Disattiva per nascondere CPU, memoria e temperatura nell\u2019header.",
@@ -6179,10 +6230,10 @@ var TRANSLATIONS = {
     editor_bg_hint: "Predefinito: var(--card-background-color)",
     editor_bg_opacity_label: "Trasparenza scheda",
     editor_bg_opacity_hint: "0% = completamente trasparente, 100% = completamente opaco",
-    editor_colors_open: "Cambia colori",
-    editor_colors_open_hint: "Apre l\u2019editor avanzato con anteprima live e picker per area.",
+    editor_colors_open: "Personalizza aspetto",
+    editor_colors_open_hint: "Visualizza in anteprima caratteri, colori e opacit\xE0 dello sfondo.",
     editor_colors_back: "Torna all\u2019editor",
-    editor_colors_apply: "Applica colori",
+    editor_colors_apply: "Applica modifiche",
     editor_colors_step_hint: "Suggerimento: clicca un\u2019area per aprire il color picker.",
     editor_colors_reset_slot: "Reimposta questo colore",
     editor_colors_reset_all: "Reimposta tutti i colori",
@@ -6314,17 +6365,23 @@ TRANSLATIONS.sv = {
   editor_trust_link_speed_ports_label: "Lita p\xE5 10 Mbit/s l\xE4nkhastighet f\xF6r portar",
   editor_trust_link_speed_ports_hint: "V\xE4lj endast portar med en verklig 10 Mbit/s-anslutning. Detta inaktiverar skyddet mot felaktigt rapporterade l\xE4nkar f\xF6r den valda porten.",
   editor_header_label: "Sidhuvud",
+  editor_font_scale: "Textstorlek",
+  editor_reset_font_scale: "\xC5terst\xE4ll textstorlek",
+  editor_use_theme_font: "Anv\xE4nd temats teckensnitt",
   editor_show_header_text: "Visa modell och firmware",
   editor_show_header_button_text: "Visa knappar i sidhuvudet och portr\xE4knare",
   editor_show_panel_label_text: "Visa frontpanelens etikett",
+  editor_show_uplink_metrics_text: "Visa uppl\xE4nkshastigheter och MLO-l\xE4nkar",
+  editor_show_speedtest_text: "Visa resultat fr\xE5n hastighetstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Visa telemetridata i kortets header",
   editor_telemetry_toggle_hint: "Aktiverat som standard. Inaktivera f\xF6r att d\xF6lja CPU-, minnes- och temperaturrader i headern.",
   telemetry_unavailable_title: "Telemetri inte tillg\xE4nglig",
   telemetry_unavailable_body: "Den valda enheten tillhandah\xE5ller inte f\xF6ljande telemetridata, d\xE4rf\xF6r visas dessa v\xE4rden inte i headern.",
-  editor_colors_open: "\xC4ndra f\xE4rger",
+  editor_colors_open: "Anpassa utseende",
+  editor_colors_open_hint: "F\xF6rhandsgranska teckensnitt, f\xE4rger och bakgrundens opacitet.",
   editor_colors_back: "Tillbaka till editorn",
-  editor_colors_apply: "Anv\xE4nd f\xE4rger",
+  editor_colors_apply: "Till\xE4mpa \xE4ndringar",
   editor_colors_reset_all: "\xC5terst\xE4ll alla f\xE4rger",
   editor_bg_opacity_label: "Kortets transparens",
   warning_entity_header_cpu: "CPU-sensorer i headern",
@@ -6411,17 +6468,23 @@ TRANSLATIONS.da = {
   editor_trust_link_speed_ports_label: "Stol p\xE5 10 Mbit/s-linkhastighed for porte",
   editor_trust_link_speed_ports_hint: "V\xE6lg kun porte med en \xE6gte 10 Mbit/s-forbindelse. Dette deaktiverer beskyttelsen mod fejlagtigt rapporterede links for den valgte port.",
   editor_header_label: "Sidehoved",
+  editor_font_scale: "Skriftst\xF8rrelse",
+  editor_reset_font_scale: "Nulstil skriftst\xF8rrelse",
+  editor_use_theme_font: "Brug temaets skrifttype",
   editor_show_header_text: "Vis model og firmware",
   editor_show_header_button_text: "Vis knapper i sidehovedet og portt\xE6ller",
   editor_show_panel_label_text: "Vis frontpanelets etiket",
+  editor_show_uplink_metrics_text: "Vis uplinkhastigheder og MLO-links",
+  editor_show_speedtest_text: "Vis resultater fra hastighedstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Vis telemetridata i kortets header",
   editor_telemetry_toggle_hint: "Aktiveret som standard. Sl\xE5 fra for at skjule CPU-, hukommelses- og temperaturlinjer i headeren.",
   telemetry_unavailable_title: "Telemetri ikke tilg\xE6ngelig",
   telemetry_unavailable_body: "Den valgte enhed leverer ikke f\xF8lgende telemetridata, s\xE5 disse v\xE6rdier vises ikke i headeren.",
-  editor_colors_open: "Skift farver",
+  editor_colors_open: "Tilpas udseende",
+  editor_colors_open_hint: "Se en forh\xE5ndsvisning af skrifttype, farver og baggrundens opacitet.",
   editor_colors_back: "Tilbage til editor",
-  editor_colors_apply: "Anvend farver",
+  editor_colors_apply: "Anvend \xE6ndringer",
   editor_colors_reset_all: "Nulstil alle farver",
   editor_bg_opacity_label: "Korttransparens",
   warning_entity_header_cpu: "CPU-sensorer i headeren",
@@ -6508,17 +6571,23 @@ TRANSLATIONS.no = {
   editor_trust_link_speed_ports_label: "Stol p\xE5 10 Mbit/s-linkhastighet for porter",
   editor_trust_link_speed_ports_hint: "Velg bare porter med en reell 10 Mbit/s-forbindelse. Dette deaktiverer beskyttelsen mot feilrapporterte linker for den valgte porten.",
   editor_header_label: "Overskrift",
+  editor_font_scale: "Skriftst\xF8rrelse",
+  editor_reset_font_scale: "Tilbakestill skriftst\xF8rrelse",
+  editor_use_theme_font: "Bruk temaets skrifttype",
   editor_show_header_text: "Vis modell og fastvare",
   editor_show_header_button_text: "Vis knapper i overskriften og portteller",
   editor_show_panel_label_text: "Vis etikett p\xE5 frontpanelet",
+  editor_show_uplink_metrics_text: "Vis uplink-hastigheter og MLO-lenker",
+  editor_show_speedtest_text: "Vis resultater fra hastighetstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Vis telemetridata i kortoverskriften",
   editor_telemetry_toggle_hint: "Aktivert som standard. Sl\xE5 av for \xE5 skjule CPU-, minne- og temperaturrader i overskriften.",
   telemetry_unavailable_title: "Telemetri ikke tilgjengelig",
   telemetry_unavailable_body: "Den valgte enheten leverer ikke f\xF8lgende telemetridata, derfor vises ikke disse verdiene i overskriften.",
-  editor_colors_open: "Endre farger",
+  editor_colors_open: "Tilpass utseende",
+  editor_colors_open_hint: "Forh\xE5ndsvis skrifttype, farger og bakgrunnens gjennomsiktighet.",
   editor_colors_back: "Tilbake til editor",
-  editor_colors_apply: "Bruk farger",
+  editor_colors_apply: "Bruk endringer",
   editor_colors_reset_all: "Tilbakestill alle farger",
   editor_bg_opacity_label: "Kortgjennomsiktighet",
   warning_entity_header_cpu: "CPU-sensorer i overskriften",
@@ -6605,17 +6674,23 @@ TRANSLATIONS.fi = {
   editor_trust_link_speed_ports_label: "Luota porttien 10 Mbit/s linkkinopeuteen",
   editor_trust_link_speed_ports_hint: "Valitse vain portit, joissa on todellinen 10 Mbit/s yhteys. T\xE4m\xE4 poistaa virheellisesti ilmoitettujen linkkien suojauksen k\xE4yt\xF6st\xE4 valitussa portissa.",
   editor_header_label: "Otsake",
+  editor_font_scale: "Fonttikoko",
+  editor_reset_font_scale: "Palauta fonttikoko",
+  editor_use_theme_font: "K\xE4yt\xE4 teeman fonttia",
   editor_show_header_text: "N\xE4yt\xE4 malli ja laiteohjelmisto",
   editor_show_header_button_text: "N\xE4yt\xE4 otsakkeen painikkeet ja porttilaskuri",
   editor_show_panel_label_text: "N\xE4yt\xE4 etupaneelin teksti",
+  editor_show_uplink_metrics_text: "N\xE4yt\xE4 uplink-nopeudet ja MLO-linkit",
+  editor_show_speedtest_text: "N\xE4yt\xE4 nopeustestin tulokset",
   editor_telemetry_toggle_label: "Otsakkeen telemetria",
   editor_telemetry_toggle_text: "N\xE4yt\xE4 telemetriatiedot kortin otsakkeessa",
   editor_telemetry_toggle_hint: "K\xE4yt\xF6ss\xE4 oletuksena. Poista k\xE4yt\xF6st\xE4 piilottaaksesi CPU-, muisti- ja l\xE4mp\xF6tilarivit otsakkeesta.",
   telemetry_unavailable_title: "Telemetria ei ole saatavilla",
   telemetry_unavailable_body: "Valittu laite ei tarjoa seuraavia telemetriatietoja, joten n\xE4it\xE4 arvoja ei n\xE4ytet\xE4 otsakkeessa.",
-  editor_colors_open: "Vaihda v\xE4rej\xE4",
+  editor_colors_open: "Mukauta ulkoasua",
+  editor_colors_open_hint: "Esikatsele fonttia, v\xE4rej\xE4 ja taustan peitt\xE4vyytt\xE4.",
   editor_colors_back: "Takaisin editoriin",
-  editor_colors_apply: "K\xE4yt\xE4 v\xE4rit",
+  editor_colors_apply: "Ota muutokset k\xE4ytt\xF6\xF6n",
   editor_colors_reset_all: "Nollaa kaikki v\xE4rit",
   editor_bg_opacity_label: "Kortin l\xE4pin\xE4kyvyys",
   warning_entity_header_cpu: "otsakkeen CPU-anturit",
@@ -6702,17 +6777,23 @@ TRANSLATIONS.pl = {
   editor_trust_link_speed_ports_label: "Ufaj pr\u0119dko\u015Bci \u0142\u0105cza 10 Mbit/s na portach",
   editor_trust_link_speed_ports_hint: "Wybieraj tylko porty z rzeczywistym po\u0142\u0105czeniem 10 Mbit/s. Wy\u0142\u0105cza to ochron\u0119 przed b\u0142\u0119dnie zg\u0142aszanymi \u0142\u0105czami dla wybranego portu.",
   editor_header_label: "Nag\u0142\xF3wek",
+  editor_font_scale: "Rozmiar czcionki",
+  editor_reset_font_scale: "Przywr\xF3\u0107 rozmiar czcionki",
+  editor_use_theme_font: "U\u017Cyj czcionki motywu",
   editor_show_header_text: "Poka\u017C model i oprogramowanie sprz\u0119towe",
   editor_show_header_button_text: "Poka\u017C przyciski w nag\u0142\xF3wku i licznik port\xF3w",
   editor_show_panel_label_text: "Poka\u017C etykiet\u0119 panelu przedniego",
+  editor_show_uplink_metrics_text: "Poka\u017C pr\u0119dko\u015Bci \u0142\u0105cza nadrz\u0119dnego i \u0142\u0105cza MLO",
+  editor_show_speedtest_text: "Poka\u017C wyniki testu pr\u0119dko\u015Bci",
   editor_telemetry_toggle_label: "Telemetria nag\u0142\xF3wka",
   editor_telemetry_toggle_text: "Poka\u017C dane telemetryczne w nag\u0142\xF3wku karty",
   editor_telemetry_toggle_hint: "Domy\u015Blnie w\u0142\u0105czone. Wy\u0142\u0105cz, aby ukry\u0107 w nag\u0142\xF3wku wiersze CPU, pami\u0119ci i temperatury.",
   telemetry_unavailable_title: "Telemetria niedost\u0119pna",
   telemetry_unavailable_body: "Wybrane urz\u0105dzenie nie udost\u0119pnia nast\u0119puj\u0105cych danych telemetrycznych, dlatego te warto\u015Bci nie s\u0105 pokazywane w nag\u0142\xF3wku.",
-  editor_colors_open: "Zmie\u0144 kolory",
+  editor_colors_open: "Dostosuj wygl\u0105d",
+  editor_colors_open_hint: "Zobacz podgl\u0105d czcionki, kolor\xF3w i krycia t\u0142a.",
   editor_colors_back: "Wr\xF3\u0107 do edytora",
-  editor_colors_apply: "Zastosuj kolory",
+  editor_colors_apply: "Zastosuj zmiany",
   editor_colors_reset_all: "Resetuj wszystkie kolory",
   editor_bg_opacity_label: "Przezroczysto\u015B\u0107 karty",
   warning_entity_header_cpu: "czujniki CPU w nag\u0142\xF3wku",
@@ -6799,17 +6880,23 @@ TRANSLATIONS.cs = {
   editor_trust_link_speed_ports_label: "D\u016Fv\u011B\u0159ovat rychlosti linky 10 Mbit/s na portech",
   editor_trust_link_speed_ports_hint: "Vyberte pouze porty se skute\u010Dn\xFDm p\u0159ipojen\xEDm 10 Mbit/s. T\xEDm se pro vybran\xFD port vypne ochrana proti chybn\u011B hl\xE1\u0161en\xFDm link\xE1m.",
   editor_header_label: "Z\xE1hlav\xED",
+  editor_font_scale: "Velikost p\xEDsma",
+  editor_reset_font_scale: "Obnovit velikost p\xEDsma",
+  editor_use_theme_font: "Pou\u017E\xEDt p\xEDsmo motivu",
   editor_show_header_text: "Zobrazit model a firmware",
   editor_show_header_button_text: "Zobrazit tla\u010D\xEDtka v z\xE1hlav\xED a po\u010D\xEDtadlo port\u016F",
   editor_show_panel_label_text: "Zobrazit popisek p\u0159edn\xEDho panelu",
+  editor_show_uplink_metrics_text: "Zobrazit rychlosti uplinku a spojen\xED MLO",
+  editor_show_speedtest_text: "Zobrazit v\xFDsledky testu rychlosti",
   editor_telemetry_toggle_label: "Telemetrie z\xE1hlav\xED",
   editor_telemetry_toggle_text: "Zobrazit telemetrii v z\xE1hlav\xED karty",
   editor_telemetry_toggle_hint: "Ve v\xFDchoz\xEDm stavu zapnuto. Vypnut\xEDm skryjete \u0159\xE1dky CPU, pam\u011Bti a teploty v z\xE1hlav\xED.",
   telemetry_unavailable_title: "Telemetrie nen\xED dostupn\xE1",
   telemetry_unavailable_body: "Vybran\xE9 za\u0159\xEDzen\xED neposkytuje n\xE1sleduj\xEDc\xED telemetrick\xE1 data, proto se tyto hodnoty v z\xE1hlav\xED nezobrazuj\xED.",
-  editor_colors_open: "Zm\u011Bnit barvy",
+  editor_colors_open: "P\u0159izp\u016Fsobit vzhled",
+  editor_colors_open_hint: "Zobrazte n\xE1hled p\xEDsma, barev a kryt\xED pozad\xED.",
   editor_colors_back: "Zp\u011Bt do editoru",
-  editor_colors_apply: "Pou\u017E\xEDt barvy",
+  editor_colors_apply: "Pou\u017E\xEDt zm\u011Bny",
   editor_colors_reset_all: "Resetovat v\u0161echny barvy",
   editor_bg_opacity_label: "Pr\u016Fhlednost karty",
   warning_entity_header_cpu: "senzory CPU v z\xE1hlav\xED",
@@ -7295,6 +7382,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
       if (this._config?.[slot.key]) nextDraft[slot.key] = this._config[slot.key];
     }
     this._draftColors = nextDraft;
+    this._draftFontScale = normalizeFontScale(this._config?.font_scale);
+    this._draftThemeFont = this._config?.use_theme_font === true;
+    this._draftOpacity = clampOpacity(this._config?.background_opacity);
     this._draftButtonThemeStyle = this._config?.button_theme_style !== false;
     this._draftButtonDefaultColor = this._config?.button_default_color !== false;
   }
@@ -7454,6 +7544,8 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     if (next.show_panel !== false) delete next.show_panel;
     if (next.show_header !== false) delete next.show_header;
     if (next.show_header_button !== false) delete next.show_header_button;
+    if (next.show_uplink_metrics !== true) delete next.show_uplink_metrics;
+    if (next.show_speedtest !== true) delete next.show_speedtest;
     if (next.show_panel_label !== false) delete next.show_panel_label;
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
@@ -7494,6 +7586,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     if (!next.ports_per_row) delete next.ports_per_row;
     next.port_size = clampPortSize(next.port_size);
     if (next.port_size === 36) delete next.port_size;
+    next.font_scale = normalizeFontScale(next.font_scale);
+    if (next.font_scale === 100) delete next.font_scale;
+    if (next.use_theme_font !== true) delete next.use_theme_font;
     next.ap_scale = clampApScale(next.ap_scale);
     if (next.ap_scale === 100) delete next.ap_scale;
     if (next.ap_compact_view !== true) delete next.ap_compact_view;
@@ -7506,13 +7601,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
   }
   _emitDraftPreviewConfig() {
     const base = { ...this._colorStepBaseConfig || this._config || {} };
-    base.button_theme_style = this._draftButtonThemeStyle ? void 0 : false;
-    base.button_default_color = this._draftButtonThemeStyle || this._draftButtonDefaultColor ? void 0 : false;
-    for (const slot of COLOR_SLOTS) {
-      const isButtonSlot = slot.key.startsWith("button_") && !["button_theme_style", "button_default_color"].includes(slot.key);
-      base[slot.key] = !isButtonSlot || !this._draftButtonThemeStyle && !this._draftButtonDefaultColor ? this._draftColors[slot.key] || void 0 : void 0;
-    }
-    this._dispatchConfig(base);
+    this._dispatchConfig({ ...base, ...this._appearanceDraft() });
   }
   _onDeviceChange(ev) {
     const deviceId = ev.target.value || "";
@@ -7556,7 +7645,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._emitConfig({ background_color: ev.target.value || void 0 });
   }
   _onBackgroundOpacityInput(ev) {
-    this._emitConfig({ background_opacity: clampOpacity(ev.target.value) });
+    this._draftOpacity = clampOpacity(ev.target.value);
+    this._emitDraftPreviewConfig();
+    this._render();
   }
   _onOpenColorStep() {
     this._colorStepBaseConfig = { ...this._config || {} };
@@ -7634,8 +7725,11 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this._emitDraftPreviewConfig();
     this._render();
   }
-  _onApplyDraftColors() {
+  _appearanceDraft() {
     const payload = {
+      font_scale: this._draftFontScale === 100 ? void 0 : this._draftFontScale,
+      use_theme_font: this._draftThemeFont || void 0,
+      background_opacity: this._draftOpacity === 100 ? void 0 : this._draftOpacity,
       button_theme_style: this._draftButtonThemeStyle ? void 0 : false,
       button_default_color: this._draftButtonThemeStyle || this._draftButtonDefaultColor ? void 0 : false
     };
@@ -7643,7 +7737,10 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
       const isButtonSlot = slot.key.startsWith("button_");
       payload[slot.key] = !isButtonSlot || !this._draftButtonThemeStyle && !this._draftButtonDefaultColor ? this._draftColors[slot.key] || void 0 : void 0;
     }
-    this._emitConfig(payload);
+    return payload;
+  }
+  _onApplyDraftColors() {
+    this._emitConfig(this._appearanceDraft());
     this._activeColorSlot = "";
     this._editorStep = "main";
     this._colorStepBaseConfig = null;
@@ -8183,6 +8280,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const selectedDevice = this._devices.find((d) => d.id === deviceValue) || null;
     const selectedType = this._deviceCtx?.type || selectedDevice?.type || null;
     const isApDevice = selectedType === "access_point";
+    const metricOption = isApDevice ? "show_uplink_metrics" : selectedType === "gateway" ? "show_speedtest" : null;
     const isSwitchDevice = selectedType === "switch";
     const isUpsDevice = selectedType === "ups";
     const isPowerDevice = selectedType === "power_distribution";
@@ -8211,7 +8309,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const portLedBlinkRateRj45 = portLedBlinkRate(this._config?.port_led_blink_speed_rj45 ?? this._config?.port_led_blink_speed);
     const portLedBlinkRateSfp = portLedBlinkRate(this._config?.port_led_blink_speed_sfp ?? this._config?.port_led_blink_speed);
     const forceSequentialPorts = this._config?.force_sequential_ports === true;
-    const backgroundOpacity = clampOpacity(this._config?.background_opacity);
+    const backgroundOpacity = this._draftOpacity ?? 100;
     const colorStepOpen = this._editorStep === "colors";
     const activeColorSlot = COLOR_SLOT_BY_KEY[this._activeColorSlot] || null;
     const activeParsedColor = parseColorWithAlpha(this._draftColors[this._activeColorSlot] || "") || null;
@@ -8219,6 +8317,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const activePickerHex = this._resolveSlotPickerHex(activeColorSlot);
     const portsPerRow = this._config?.ports_per_row || "";
     const portSize = clampPortSize(this._config?.port_size);
+    const fontScale = this._draftFontScale ?? 100;
     const apScale = clampApScale(this._config?.ap_scale);
     const apCompactView = this._config?.ap_compact_view === true;
     const apCompactShowHeaderTelemetry = showTelemetry && this._config?.ap_compact_show_header_telemetry === true;
@@ -8299,6 +8398,14 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
           </label>
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
+
+        ${metricOption ? `
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="${metricOption}" type="checkbox" ${this._config?.[metricOption] === true ? "checked" : ""}>
+            <span>${escapeHtml(this._t(`editor_${metricOption}_text`))}</span>
+          </label>
+        </div>` : ""}
 
         <div class="field">
           <label class="checkbox-row">
@@ -8524,6 +8631,15 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
             <button type="button" class="nav-btn secondary" id="back_from_color_editor">\u2190 ${escapeHtml(this._t("editor_colors_back"))}</button>
             <button type="button" class="nav-btn danger" id="reset_all_colors">${escapeHtml(this._t("editor_colors_reset_all"))}</button>
           </div>
+          <div class="field">
+            <label for="font_scale">${escapeHtml(this._t("editor_font_scale"))} \xB7 <output for="font_scale">${fontScale}%</output></label>
+            <input id="font_scale" type="range" min="80" max="200" step="5" value="${fontScale}">
+            <button type="button" class="nav-btn secondary" id="reset_font_scale">${escapeHtml(this._t("editor_reset_font_scale"))} (100%)</button>
+            <label class="checkbox-row">
+              <input id="use_theme_font" type="checkbox" ${this._draftThemeFont ? "checked" : ""}>
+              <span>${escapeHtml(this._t("editor_use_theme_font"))}</span>
+            </label>
+          </div>
           <div class="hint">${escapeHtml(this._t("editor_colors_step_hint"))}</div>
           <div class="field opacity-field">
             <label>${escapeHtml(this._t("editor_bg_opacity_label"))}: ${escapeHtml(backgroundOpacity)}%</label>
@@ -8593,6 +8709,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     for (const key of ["show_header", "show_header_button", "show_panel_label", "confirm_restart_actions"]) {
       this.shadowRoot.getElementById(key)?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? void 0 : false }));
     }
+    if (metricOption) {
+      this.shadowRoot.getElementById(metricOption)?.addEventListener("change", (ev) => this._emitConfig({ [metricOption]: ev.target.checked }));
+    }
     this.shadowRoot.getElementById("show_telemetry")?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
     this.shadowRoot.getElementById("show_panel")?.addEventListener("change", (ev) => this._onShowPanelChange(ev));
     this.shadowRoot.getElementById("show_back_panel")?.addEventListener("change", (ev) => this._onShowBackPanelChange(ev));
@@ -8626,6 +8745,23 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     this.shadowRoot.getElementById("ports_per_row")?.addEventListener("input", (ev) => this._onPortsPerRowChange(ev));
     this.shadowRoot.getElementById("force_sequential_ports")?.addEventListener("change", (ev) => this._onForceSequentialPortsChange(ev));
     this.shadowRoot.getElementById("port_size")?.addEventListener("change", (ev) => this._onPortSizeInput(ev));
+    const fontSlider = this.shadowRoot.getElementById("font_scale");
+    fontSlider?.addEventListener("input", () => {
+      this.shadowRoot.querySelector('output[for="font_scale"]').textContent = `${fontSlider.value}%`;
+    });
+    fontSlider?.addEventListener("change", () => {
+      this._draftFontScale = normalizeFontScale(fontSlider.value);
+      this._emitDraftPreviewConfig();
+    });
+    this.shadowRoot.getElementById("reset_font_scale")?.addEventListener("click", () => {
+      this._draftFontScale = 100;
+      this._emitDraftPreviewConfig();
+      this._render();
+    });
+    this.shadowRoot.getElementById("use_theme_font")?.addEventListener("change", (ev) => {
+      this._draftThemeFont = ev.target.checked;
+      this._emitDraftPreviewConfig();
+    });
     this.shadowRoot.getElementById("ap_scale")?.addEventListener("change", (ev) => this._onApScaleInput(ev));
     this.shadowRoot.getElementById("device_layout")?.addEventListener("change", (ev) => this._emitConfig({
       device_layout: ev.target.value === "combined" ? void 0 : ev.target.value,
@@ -8675,7 +8811,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.d3e27d0";
+var VERSION = "0.0.0-dev.21a5e33";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -8712,6 +8848,7 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._contextRetryAt = 0;
     this._contextRetryTimer = null;
     this._relevantStates = null;
+    this._lastStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
     this._lastMeasuredWidth = 0;
@@ -9234,6 +9371,42 @@ var UnifiDeviceCard = class extends HTMLElement {
     const ringColor = ledEnabled ? this._apLedColorValue() || defaultColor : "#868b93";
     return { ledEntity, ledEnabled, ringColor };
   }
+  _enabledNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === true) return this._ctx.network_metrics;
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === true) return this._ctx.network_metrics;
+    return null;
+  }
+  _renderNetworkMetrics() {
+    const metrics = this._enabledNetworkMetrics();
+    if (!metrics || !Object.keys(metrics).length) return "";
+    const labels = {
+      device_uplink_rx_rate: "RX",
+      device_uplink_tx_rate: "TX",
+      device_uplink_mlo_links: "MLO",
+      speedtest_download: "Download",
+      speedtest_upload: "Upload",
+      speedtest_ping: "Ping"
+    };
+    const items = [];
+    for (const [key, id] of Object.entries(metrics)) {
+      const obj = this._hass?.states?.[id];
+      const raw = String(obj?.state ?? "").trim();
+      const number = Number(raw);
+      if (!raw || !Number.isFinite(number) || number < 0) continue;
+      const unit = obj.attributes?.unit_of_measurement;
+      const value = this._hass.formatEntityState?.(obj) || (unit ? `${number} ${unit}` : String(number));
+      items.push(`<div class="detail-item">
+        <div class="detail-label">${labels[key]}</div>
+        <div class="detail-value">${this._escapeHtml(value)}</div>
+      </div>`);
+    }
+    if (!items.length) return "";
+    const title = this._ctx.type === "gateway" ? "Speedtest" : this._t("uplink");
+    return `<div class="section network-metrics">
+      <div class="detail-title">${this._escapeHtml(title)}</div>
+      <div class="network-values">${items.join("")}</div>
+    </div>`;
+  }
   _apUplinkText(uplink) {
     if (!uplink) return null;
     const deviceLabel = String(uplink.via_device_name || uplink.via_mac || "").trim();
@@ -9430,6 +9603,8 @@ var UnifiDeviceCard = class extends HTMLElement {
     if (!deviceMac || !this._hass?.states) return /* @__PURE__ */ new Map();
     const byPort = /* @__PURE__ */ new Map();
     for (const [entityId, obj] of Object.entries(this._hass.states)) {
+      const isTracker = entityId.startsWith("device_tracker.");
+      if (isTracker && obj?.state === "not_home") continue;
       const attrs = obj?.attributes || {};
       if (!this._matchesParentDevice(attrs, deviceMac)) continue;
       const port = this._extractPortFromAttributes(attrs, entityId);
@@ -9438,7 +9613,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         byPort.set(port, { count: 0, names: /* @__PURE__ */ new Set() });
       }
       const entry = byPort.get(port);
-      if (entityId.startsWith("device_tracker.")) {
+      if (isTracker) {
         const name = this._extractClientNameFromStateObj(obj, entityId);
         if (name) entry.names.add(name);
       }
@@ -9500,6 +9675,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       "led_color_entity",
       "reboot_entity"
     ];
+    for (const id of Object.values(this._enabledNetworkMetrics() || {})) ids.add(id);
     for (const key of directEntityKeys) {
       const entityId = this._ctx?.[key];
       if (entityId) ids.add(entityId);
@@ -9528,8 +9704,11 @@ var UnifiDeviceCard = class extends HTMLElement {
   }
   _hasRelevantStateChanges(previousHass, nextHass) {
     const entityIds = this._relevantStateEntityIds();
+    const previousStates = this._lastStates || {};
+    const nextStates = nextHass?.states || {};
+    this._lastStates = nextStates;
     const previousRelevantStates = this._relevantStates;
-    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextHass?.states?.[id]]));
+    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextStates[id]]));
     if (previousHass?.language !== nextHass?.language || previousHass?.locale !== nextHass?.locale || previousHass?.formatEntityName !== nextHass?.formatEntityName) return true;
     if (!previousRelevantStates || !entityIds.size) return true;
     for (const id of entityIds) {
@@ -9537,8 +9716,6 @@ var UnifiDeviceCard = class extends HTMLElement {
     }
     const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
     if (deviceMac) {
-      const previousStates = previousHass?.states || {};
-      const nextStates = nextHass?.states || {};
       for (const id of /* @__PURE__ */ new Set([...Object.keys(previousStates), ...Object.keys(nextStates)])) {
         const previous = previousStates[id];
         const next = nextStates[id];
@@ -9731,6 +9908,7 @@ var UnifiDeviceCard = class extends HTMLElement {
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
     this._relevantStates = null;
+    this._lastStates = null;
     this._loading = false;
   }
   _clearContextRetryTimer() {
@@ -10381,6 +10559,8 @@ var UnifiDeviceCard = class extends HTMLElement {
     </button>`;
   }
   _styles() {
+    const fontScale = normalizeFontScale(this._config?.font_scale) / 100;
+    const themeFont = this._config?.use_theme_font === true;
     return `<style>
       :host {
         /* Fill the grid cell a sections view assigns. The section stretches
@@ -10403,6 +10583,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         --udc-rsm: 8px;
         --udc-port-size: 36px;
         --udc-ap-scale: 1;
+        --udc-font-scale: ${fontScale};
       }
 
       ha-card {
@@ -10442,7 +10623,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
 
       .title {
-        font-size: 1.05rem;
+        font-size: calc(1.05rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: -.02em;
         white-space: nowrap;
@@ -10452,7 +10633,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
 
       .subtitle {
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         color: var(--udc-meta-color, var(--udc-muted));
       }
 
@@ -10485,7 +10666,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         display: flex;
         gap: 6px;
         align-items: baseline;
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         min-width: 0;
         color: var(--udc-telemetry-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -10512,7 +10693,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         border: 1px solid var(--udc-button-border-color, var(--udc-border));
         border-radius: 20px;
         padding: 2px 8px;
-        font-size: 0.68rem;
+        font-size: calc(0.68rem * var(--udc-font-scale));
         font-weight: 600;
         white-space: nowrap;
         color: var(--udc-button-secondary-text-color, var(--udc-dim));
@@ -10530,7 +10711,7 @@ var UnifiDeviceCard = class extends HTMLElement {
 
       .chip.compact {
         padding: 1px 7px;
-        font-size: 0.64rem;
+        font-size: calc(0.64rem * var(--udc-font-scale));
       }
 
       .chip .dot {
@@ -10568,7 +10749,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       .ups-summary-item { min-width: 0; }
       .ups-meter { height: 6px; border-radius: 4px; background: var(--divider-color, #405269); overflow: hidden; margin-top: 7px; }
       .ups-meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary-color, #0090d9); }
-      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: .8rem; }
+      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: calc(.8rem * var(--udc-font-scale)); }
       .action-btn[aria-busy]:disabled { opacity: .55; cursor: default; }
       .ups-outlet-power { font-size: 8px; white-space: nowrap; }
 
@@ -11068,7 +11249,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       .frontpanel.no-panel-bg { background: var(--udc-chrome-bg, transparent); }
 
       .panel-label {
-        font-size: 0.63rem;
+        font-size: calc(0.63rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: .1em;
         text-transform: uppercase;
@@ -12418,7 +12599,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
 
       .detail-title {
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 700;
         margin-bottom: 8px;
         color: var(--udc-special-port-label-color, var(--primary-text-color, var(--udc-text)));
@@ -12431,9 +12612,19 @@ var UnifiDeviceCard = class extends HTMLElement {
         border-radius: 3px;
         background: var(--udc-accent);
         color: #fff;
-        font-size: .62rem;
+        font-size: calc(.62rem * var(--udc-font-scale));
         line-height: 1.2;
         vertical-align: 1px;
+      }
+
+      .network-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+
+      .network-values .detail-item {
+        flex: 1 0 auto;
       }
 
       .detail-grid {
@@ -12449,7 +12640,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
 
       .detail-label {
-        font-size: 0.67rem;
+        font-size: calc(0.67rem * var(--udc-font-scale));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .06em;
@@ -12457,7 +12648,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       }
 
       .detail-value {
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         font-weight: 600;
         color: var(--udc-value-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -12475,7 +12666,7 @@ var UnifiDeviceCard = class extends HTMLElement {
 
       .action-btn {
         font: inherit;
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 600;
         padding: 6px 14px;
         border-radius: var(--udc-rsm);
@@ -12505,14 +12696,14 @@ var UnifiDeviceCard = class extends HTMLElement {
 
       .muted {
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.82rem;
+        font-size: calc(0.82rem * var(--udc-font-scale));
       }
 
       .empty-state,
       .loading-state {
         padding: 24px 18px;
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         display: flex;
         align-items: center;
         gap: 10px;
@@ -12527,6 +12718,26 @@ var UnifiDeviceCard = class extends HTMLElement {
         animation: spin .7s linear infinite;
         flex-shrink: 0;
       }
+
+      ${themeFont ? `
+      ha-card, .chip, .action-btn {
+        font-family: var(--ha-font-family-body, var(--primary-font-family, inherit));
+      }
+      .title, .detail-title {
+        font-family: var(--ha-font-family-heading, inherit);
+      }` : ""}
+
+      ${fontScale > 1 || themeFont ? `
+      .header, .header-actions, .meta-row { flex-wrap: wrap; }
+      .header-info { flex-basis: 12em; }
+      .header-actions, .chip, .action-btn { max-width: 100%; box-sizing: border-box; }
+      .title, .subtitle, .chip, .meta-label, .action-btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .meta-list, .meta-row, .detail-item, .section { min-width: 0; overflow-wrap: anywhere; }
+      .detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7rem * var(--udc-font-scale))), 1fr)); }
+      .network-values .detail-item { flex-shrink: 1; }` : ""}
 
       @keyframes spin {
         to { transform: rotate(360deg); }
@@ -12809,6 +13020,7 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
             </div>
           </div>
 
+          ${this._renderNetworkMetrics()}
           ${showVisualPanel ? this._renderIntegratedPortSection(this._ctx) : ""}
         </ha-card>`, headerMetrics2)) return;
       this._attachPortActionHandlers();
@@ -12949,6 +13161,7 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
           ${panelContentHtml}
         </div>
 
+        ${this._renderNetworkMetrics()}
         ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${detail}</div>` : ""}
       </ha-card>`, headerMetrics)) return;
     this.shadowRoot.querySelectorAll(".port").forEach((btn) => btn.addEventListener("click", () => this._selectKey(btn.dataset.key)));

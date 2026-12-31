@@ -29,6 +29,7 @@ import {
   mergeSpecialsWithLayout,
   normalizeLinkLedColor,
   normalizePositivePortNumbers,
+  normalizeFontScale,
   normalizeUpsLayout,
   normalizeLagGroups,
   normalizePortNames,
@@ -86,6 +87,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._contextRetryAt = 0;
     this._contextRetryTimer = null;
     this._relevantStates = null;
+    this._lastStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
     this._lastMeasuredWidth = 0;
@@ -740,6 +742,44 @@ class UnifiDeviceCard extends HTMLElement {
     return { ledEntity, ledEnabled, ringColor };
   }
 
+  _enabledNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === true) return this._ctx.network_metrics;
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === true) return this._ctx.network_metrics;
+    return null;
+  }
+
+  _renderNetworkMetrics() {
+    const metrics = this._enabledNetworkMetrics();
+    if (!metrics || !Object.keys(metrics).length) return "";
+    const labels = {
+      device_uplink_rx_rate: "RX",
+      device_uplink_tx_rate: "TX",
+      device_uplink_mlo_links: "MLO",
+      speedtest_download: "Download",
+      speedtest_upload: "Upload",
+      speedtest_ping: "Ping",
+    };
+    const items = [];
+    for (const [key, id] of Object.entries(metrics)) {
+      const obj = this._hass?.states?.[id];
+      const raw = String(obj?.state ?? "").trim();
+      const number = Number(raw);
+      if (!raw || !Number.isFinite(number) || number < 0) continue;
+      const unit = obj.attributes?.unit_of_measurement;
+      const value = this._hass.formatEntityState?.(obj) || (unit ? `${number} ${unit}` : String(number));
+      items.push(`<div class="detail-item">
+        <div class="detail-label">${labels[key]}</div>
+        <div class="detail-value">${this._escapeHtml(value)}</div>
+      </div>`);
+    }
+    if (!items.length) return "";
+    const title = this._ctx.type === "gateway" ? "Speedtest" : this._t("uplink");
+    return `<div class="section network-metrics">
+      <div class="detail-title">${this._escapeHtml(title)}</div>
+      <div class="network-values">${items.join("")}</div>
+    </div>`;
+  }
+
   _apUplinkText(uplink) {
     if (!uplink) return null;
     const deviceLabel = String(uplink.via_device_name || uplink.via_mac || "").trim();
@@ -996,6 +1036,8 @@ class UnifiDeviceCard extends HTMLElement {
 
     const byPort = new Map();
     for (const [entityId, obj] of Object.entries(this._hass.states)) {
+      const isTracker = entityId.startsWith("device_tracker.");
+      if (isTracker && obj?.state === "not_home") continue;
       const attrs = obj?.attributes || {};
       if (!this._matchesParentDevice(attrs, deviceMac)) continue;
 
@@ -1007,7 +1049,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
       const entry = byPort.get(port);
 
-      if (entityId.startsWith("device_tracker.")) {
+      if (isTracker) {
         const name = this._extractClientNameFromStateObj(obj, entityId);
         if (name) entry.names.add(name);
       }
@@ -1083,6 +1125,7 @@ class UnifiDeviceCard extends HTMLElement {
       "led_color_entity",
       "reboot_entity",
     ];
+    for (const id of Object.values(this._enabledNetworkMetrics() || {})) ids.add(id);
     for (const key of directEntityKeys) {
       const entityId = this._ctx?.[key];
       if (entityId) ids.add(entityId);
@@ -1115,10 +1158,14 @@ class UnifiDeviceCard extends HTMLElement {
 
   _hasRelevantStateChanges(previousHass, nextHass) {
     const entityIds = this._relevantStateEntityIds();
+    // A live getter on previousHass can already point at the new states.
+    const previousStates = this._lastStates || {};
+    const nextStates = nextHass?.states || {};
+    this._lastStates = nextStates;
     const previousRelevantStates = this._relevantStates;
     // Keep our own entity references: wrappers can reuse hass or its states
     // map and replace entries before calling the setter again.
-    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextHass?.states?.[id]]));
+    this._relevantStates = new Map(Array.from(entityIds, (id) => [id, nextStates[id]]));
 
     if (previousHass?.language !== nextHass?.language ||
         previousHass?.locale !== nextHass?.locale ||
@@ -1134,8 +1181,6 @@ class UnifiDeviceCard extends HTMLElement {
     // Check both snapshots so joining, moving and removed clients update too.
     const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
     if (deviceMac) {
-      const previousStates = previousHass?.states || {};
-      const nextStates = nextHass?.states || {};
       for (const id of new Set([...Object.keys(previousStates), ...Object.keys(nextStates)])) {
         const previous = previousStates[id];
         const next = nextStates[id];
@@ -1413,6 +1458,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
     this._relevantStates = null;
+    this._lastStates = null;
     this._loading = false;
   }
 
@@ -2178,6 +2224,8 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _styles() {
+    const fontScale = normalizeFontScale(this._config?.font_scale) / 100;
+    const themeFont = this._config?.use_theme_font === true;
     return `<style>
       :host {
         /* Fill the grid cell a sections view assigns. The section stretches
@@ -2200,6 +2248,7 @@ class UnifiDeviceCard extends HTMLElement {
         --udc-rsm: 8px;
         --udc-port-size: 36px;
         --udc-ap-scale: 1;
+        --udc-font-scale: ${fontScale};
       }
 
       ha-card {
@@ -2239,7 +2288,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .title {
-        font-size: 1.05rem;
+        font-size: calc(1.05rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: -.02em;
         white-space: nowrap;
@@ -2249,7 +2298,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .subtitle {
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         color: var(--udc-meta-color, var(--udc-muted));
       }
 
@@ -2282,7 +2331,7 @@ class UnifiDeviceCard extends HTMLElement {
         display: flex;
         gap: 6px;
         align-items: baseline;
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         min-width: 0;
         color: var(--udc-telemetry-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -2309,7 +2358,7 @@ class UnifiDeviceCard extends HTMLElement {
         border: 1px solid var(--udc-button-border-color, var(--udc-border));
         border-radius: 20px;
         padding: 2px 8px;
-        font-size: 0.68rem;
+        font-size: calc(0.68rem * var(--udc-font-scale));
         font-weight: 600;
         white-space: nowrap;
         color: var(--udc-button-secondary-text-color, var(--udc-dim));
@@ -2327,7 +2376,7 @@ class UnifiDeviceCard extends HTMLElement {
 
       .chip.compact {
         padding: 1px 7px;
-        font-size: 0.64rem;
+        font-size: calc(0.64rem * var(--udc-font-scale));
       }
 
       .chip .dot {
@@ -2365,7 +2414,7 @@ class UnifiDeviceCard extends HTMLElement {
       .ups-summary-item { min-width: 0; }
       .ups-meter { height: 6px; border-radius: 4px; background: var(--divider-color, #405269); overflow: hidden; margin-top: 7px; }
       .ups-meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary-color, #0090d9); }
-      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: .8rem; }
+      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: calc(.8rem * var(--udc-font-scale)); }
       .action-btn[aria-busy]:disabled { opacity: .55; cursor: default; }
       .ups-outlet-power { font-size: 8px; white-space: nowrap; }
 
@@ -2865,7 +2914,7 @@ class UnifiDeviceCard extends HTMLElement {
       .frontpanel.no-panel-bg { background: var(--udc-chrome-bg, transparent); }
 
       .panel-label {
-        font-size: 0.63rem;
+        font-size: calc(0.63rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: .1em;
         text-transform: uppercase;
@@ -4215,7 +4264,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-title {
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 700;
         margin-bottom: 8px;
         color: var(--udc-special-port-label-color, var(--primary-text-color, var(--udc-text)));
@@ -4228,9 +4277,19 @@ class UnifiDeviceCard extends HTMLElement {
         border-radius: 3px;
         background: var(--udc-accent);
         color: #fff;
-        font-size: .62rem;
+        font-size: calc(.62rem * var(--udc-font-scale));
         line-height: 1.2;
         vertical-align: 1px;
+      }
+
+      .network-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+
+      .network-values .detail-item {
+        flex: 1 0 auto;
       }
 
       .detail-grid {
@@ -4246,7 +4305,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-label {
-        font-size: 0.67rem;
+        font-size: calc(0.67rem * var(--udc-font-scale));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .06em;
@@ -4254,7 +4313,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-value {
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         font-weight: 600;
         color: var(--udc-value-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -4272,7 +4331,7 @@ class UnifiDeviceCard extends HTMLElement {
 
       .action-btn {
         font: inherit;
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 600;
         padding: 6px 14px;
         border-radius: var(--udc-rsm);
@@ -4302,14 +4361,14 @@ class UnifiDeviceCard extends HTMLElement {
 
       .muted {
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.82rem;
+        font-size: calc(0.82rem * var(--udc-font-scale));
       }
 
       .empty-state,
       .loading-state {
         padding: 24px 18px;
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         display: flex;
         align-items: center;
         gap: 10px;
@@ -4324,6 +4383,26 @@ class UnifiDeviceCard extends HTMLElement {
         animation: spin .7s linear infinite;
         flex-shrink: 0;
       }
+
+      ${themeFont ? `
+      ha-card, .chip, .action-btn {
+        font-family: var(--ha-font-family-body, var(--primary-font-family, inherit));
+      }
+      .title, .detail-title {
+        font-family: var(--ha-font-family-heading, inherit);
+      }` : ""}
+
+      ${fontScale > 1 || themeFont ? `
+      .header, .header-actions, .meta-row { flex-wrap: wrap; }
+      .header-info { flex-basis: 12em; }
+      .header-actions, .chip, .action-btn { max-width: 100%; box-sizing: border-box; }
+      .title, .subtitle, .chip, .meta-label, .action-btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .meta-list, .meta-row, .detail-item, .section { min-width: 0; overflow-wrap: anywhere; }
+      .detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7rem * var(--udc-font-scale))), 1fr)); }
+      .network-values .detail-item { flex-shrink: 1; }` : ""}
 
       @keyframes spin {
         to { transform: rotate(360deg); }
@@ -4630,6 +4709,7 @@ class UnifiDeviceCard extends HTMLElement {
             </div>
           </div>
 
+          ${this._renderNetworkMetrics()}
           ${showVisualPanel ? this._renderIntegratedPortSection(this._ctx) : ""}
         </ha-card>`, headerMetrics)) return;
 
@@ -4816,6 +4896,7 @@ class UnifiDeviceCard extends HTMLElement {
           ${panelContentHtml}
         </div>
 
+        ${this._renderNetworkMetrics()}
         ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${detail}</div>` : ""}
       </ha-card>`, headerMetrics)) return;
 

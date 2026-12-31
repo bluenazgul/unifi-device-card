@@ -42,7 +42,7 @@ const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
 
-async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
+async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = []) {
   const device = {
     id: "device", name: "Office", model_id: model, model,
     config_entry_id: "unifi", connections: [["mac", mac]],
@@ -78,6 +78,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
     const port = childPorts && entity.unique_id.match(/_(\d+)$/)?.[1];
     return { ...entity, platform: "unifi", device_id: port ? `child-${port}` : device.id };
   });
+  entities.push(...extraEntities.map((entity) => ({ platform: "unifi", device_id: device.id, ...entity })));
   const states = {
     "sensor.cpu": state(10, { unit_of_measurement: "%" }),
     "sensor.cpu_fallback": state(20, { unit_of_measurement: "%" }),
@@ -1122,4 +1123,212 @@ test("#341: editor ignores late responses and cancels retries when changing conn
   assert.equal(editor._retryTimer, null);
   assert.equal(editor._loaded, true);
   assert.ok(editor._devices.every((device) => device.id.startsWith("fake:")));
+});
+
+test("port tooltips drop absent trackers with retained attributes and restore them on return", async () => {
+  const { card } = await fixture();
+  const attrs = { sw_mac: mac, switch_port: 1, friendly_name: "Desk PC" };
+  for (const presence of ["home", "not_home", "home"]) {
+    update(card, { "device_tracker.desk": state(presence, attrs) });
+    assert.equal(card.shadowRoot.innerHTML.includes("Desk PC"), presence === "home");
+    assert.equal(card._buildPortClientIndex().get(1)?.count ?? 0, presence === "home" ? 1 : 0);
+  }
+});
+
+test("port tooltips follow external trackers when hass wrappers share a live states getter", async () => {
+  const { card } = await fixture();
+  let states = card._hass.states;
+  const refresh = () => {
+    card.hass = { ...card._hass, get states() { return states; } };
+  };
+  refresh();
+  states = { ...states, "device_tracker.desk": state("home", { sw_mac: mac, switch_port: 1, friendly_name: "Desk PC" }) };
+  refresh();
+  assert.ok(card.shadowRoot.innerHTML.includes("Desk PC"));
+  states = { ...states };
+  delete states["device_tracker.desk"];
+  refresh();
+  assert.ok(!card.shadowRoot.innerHTML.includes("Desk PC"));
+});
+
+test("AP uplink readings appear independently and disappear when unavailable", async () => {
+  for (const compact of [false, true]) {
+    const { card } = await fixture("U7PRO", { ap_compact_view: compact, show_uplink_metrics: true }, false, [
+      { entity_id: "sensor.down", translation_key: "device_uplink_rx_rate" },
+      { entity_id: "sensor.up", unique_id: `device_uplink_tx_rate-${mac}` },
+      { entity_id: "sensor.links", translation_key: "device_uplink_mlo_links" },
+      { entity_id: "sensor.ping", translation_key: "speedtest_ping" },
+    ]);
+    const metrics = () => card.shadowRoot.querySelector(".network-metrics");
+    assert.equal(metrics(), null);
+    update(card, {
+      "sensor.down": state(866, { unit_of_measurement: "Mbit/s" }),
+      "sensor.up": state("unknown"),
+      "sensor.links": state(0),
+      "sensor.ping": state(10),
+    });
+    assert.match(metrics().textContent, /RX\s+866 Mbit\/s/);
+    assert.match(metrics().textContent, /MLO\s+0/);
+    assert.doesNotMatch(metrics().textContent, /TX|Ping/);
+    update(card, { "sensor.up": state(1200, { unit_of_measurement: "kbit/s" }), "sensor.links": state(2) });
+    assert.match(metrics().textContent, /TX\s+1200 kbit\/s/);
+    assert.match(metrics().textContent, /MLO\s+2/);
+    update(card, { "sensor.up": undefined, "sensor.down": state("unavailable"), "sensor.links": state("") });
+    assert.equal(metrics(), null);
+  }
+});
+
+test("gateway speedtest only shows enabled results for this device", async () => {
+  const { card, calls } = await fixture("UDMPRO", { dynamic_port_details: true, show_speedtest: true }, false, [
+    { entity_id: "sensor.down", translation_key: "speedtest_download" },
+    { entity_id: "sensor.up", translation_key: "speedtest_upload", disabled_by: "user" },
+    { entity_id: "sensor.ping", translation_key: "speedtest_ping" },
+    { entity_id: "sensor.other", translation_key: "speedtest_upload", device_id: "other" },
+  ]);
+  update(card, {
+    "sensor.down": state(123.4, { unit_of_measurement: "Mbit/s" }),
+    "sensor.up": state(45),
+    "sensor.other": state(50),
+    "sensor.ping": state(12, { unit_of_measurement: "ms" }),
+  });
+  const metrics = card.shadowRoot.querySelector(".network-metrics").textContent;
+  assert.match(metrics, /Download\s+123.4 Mbit\/s/);
+  assert.match(metrics, /Ping\s+12 ms/);
+  assert.doesNotMatch(metrics, /Upload/);
+  assert.deepEqual(calls, []);
+});
+
+test("network metric visibility follows the device-specific editor checkbox", async () => {
+  for (const [model, option, key] of [
+    ["U7PRO", "show_uplink_metrics", "device_uplink_rx_rate"],
+    ["UDMPRO", "show_speedtest", "speedtest_download"],
+    ["USW48P", null, null],
+  ]) {
+    const { card } = await fixture(model, {}, false, [{ entity_id: "sensor.rate", translation_key: key }]);
+    update(card, { "sensor.rate": state(120) });
+    const editor = new Editor();
+    editor._hass = { language: "de", states: {} };
+    editor._deviceCtx = card._ctx;
+    editor._config = { device_id: "device", name: "Office" };
+    editor._render();
+    const controls = editor.shadowRoot.querySelectorAll("#show_uplink_metrics, #show_speedtest");
+    assert.equal(controls.length, option ? 1 : 0);
+    if (!option) continue;
+    assert.equal(controls[0].id, option);
+    const order = Array.from(editor.shadowRoot.querySelectorAll("input"), (input) => input.id);
+    assert.ok(order.indexOf("show_telemetry") < order.indexOf(option));
+    assert.ok(order.indexOf(option) < order.indexOf("confirm_restart_actions"));
+    assert.equal(controls[0].hasAttribute("checked"), false);
+    assert.equal(card.shadowRoot.querySelector(".network-metrics"), null);
+    editor._dispatchConfig = (config) => {
+      editor._config = config;
+      card.setConfig(config);
+    };
+    for (const checked of [true, false]) {
+      const input = editor.shadowRoot.getElementById(option);
+      input.checked = checked;
+      input.dispatchEvent(new window.Event("change"));
+      assert.equal(editor._config[option], checked ? true : undefined);
+      assert.equal(editor._config.name, "Office");
+      assert.equal(!!card.shadowRoot.querySelector(".network-metrics"), checked);
+      editor._render();
+      assert.equal(editor.shadowRoot.getElementById(option).hasAttribute("checked"), checked);
+    }
+  }
+});
+
+test("font controls preserve network settings and remove default values on reset", async () => {
+  const { card } = await fixture();
+  const editor = new Editor();
+  editor._hass = { language: "de", states: {} };
+  editor._deviceCtx = card._ctx;
+  editor._config = { device_id: "device", show_speedtest: true };
+  editor._dispatchConfig = (config) => {
+    editor._config = config;
+    card.setConfig(config);
+    editor._render();
+  };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  field("open_color_editor").click();
+  assert.ok(field("font_scale").closest(".color-step:not(.hidden)"));
+  assert.equal(field("font_scale").value, "100");
+  assert.ok(!field("use_theme_font").hasAttribute("checked"));
+  for (const scale of [150, 100]) {
+    const slider = field("font_scale");
+    slider.value = String(scale);
+    slider.dispatchEvent(new window.Event("input"));
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, `${scale}%`);
+    slider.dispatchEvent(new window.Event("change"));
+    const toggle = field("use_theme_font");
+    toggle.checked = scale !== 100;
+    toggle.dispatchEvent(new window.Event("change"));
+    field("apply_color_editor").click();
+    assert.equal(editor._config.font_scale, scale === 100 ? undefined : scale);
+    assert.equal(editor._config.use_theme_font, scale === 100 ? undefined : true);
+    assert.equal(editor._config.show_speedtest, true);
+    const css = card.shadowRoot.querySelector("style").textContent;
+    assert.ok(css.includes(`--udc-font-scale: ${scale / 100};`));
+    assert.equal(css.includes("--ha-font-family-body"), scale !== 100);
+    field("open_color_editor").click();
+  }
+});
+
+test("font scale is bounded and rounded for manual YAML settings", async () => {
+  const { card } = await fixture();
+  for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
+    card.setConfig({ device_id: "device", font_scale: value });
+    assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+  }
+});
+
+test("appearance preview combines fonts, opacity and colors and Back restores the original", () => {
+  const editor = new Editor();
+  const original = { device_id: "office", font_scale: 120, background_opacity: 80 };
+  editor._hass = { language: "de", states: {} };
+  editor._config = original;
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  assert.equal(field("open_color_editor").textContent, "Darstellung anpassen");
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    for (const [id, value] of [["font_scale", "160"], ["background_opacity", "45"]]) {
+      field(id).value = value;
+      field(id).dispatchEvent(new window.Event("change"));
+    }
+    editor._setDraftColor("background_color", "#123456");
+    const draft = { ...original, font_scale: 160, background_opacity: 45, background_color: "#123456" };
+    for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.ok(field("font_scale").closest(".color-step.hidden"));
+    if (!apply) assert.deepEqual(editor._config, original);
+    else for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
+  }
+});
+
+test("font reset previews 100%, supports Back and preserves other appearance settings", () => {
+  const editor = new Editor();
+  const original = {
+    device_id: "office", font_scale: 155, use_theme_font: true,
+    background_opacity: 65, background_color: "#123456",
+  };
+  editor._config = original;
+  editor._hass = { language: "de", states: {} };
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    assert.equal(field("font_scale").value, "155");
+    field("reset_font_scale").click();
+    assert.equal(field("font_scale").value, "100");
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, "100%");
+    assert.equal(editor._config.font_scale, undefined);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.equal(editor._config.font_scale, apply ? undefined : 155);
+    for (const key of ["use_theme_font", "background_opacity", "background_color"]) {
+      assert.equal(editor._config[key], original[key]);
+    }
+  }
 });

@@ -1108,6 +1108,24 @@ function pickAttribute(attrs, keys = []) {
   return null;
 }
 
+const NETWORK_METRICS = {
+  access_point: ["device_uplink_rx_rate", "device_uplink_tx_rate", "device_uplink_mlo_links"],
+  gateway: ["speedtest_download", "speedtest_upload", "speedtest_ping"],
+};
+
+function discoverNetworkMetrics(type, entities) {
+  const metrics = {};
+  for (const key of NETWORK_METRICS[type] || []) {
+    const sensor = entities.find((entity) =>
+      entity.entity_id.startsWith("sensor.") &&
+      entity.platform === "unifi" &&
+      (entity.translation_key === key || entity.unique_id?.startsWith(`${key}-`))
+    );
+    if (sensor) metrics[key] = sensor.entity_id;
+  }
+  return metrics;
+}
+
 function discoverApUplinkEntities(entities) {
   const result = {
     uplink_mac_entity: null,
@@ -2556,6 +2574,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
     online_entity: getDeviceOnlineEntity(directEntities),
     ...deviceStats,
     ap_uplink: apUplink,
+    network_metrics: discoverNetworkMetrics(type, directEntities),
     reboot_entity: getDeviceRebootEntity(directEntities),
     ...telemetry,
     outlet_entities: getDeviceOutletEntities(allEntities, identity),
@@ -2991,4 +3010,11 @@ export function getPortSpeedText(hass, port) {
   const s = stateValue(hass, port.speed_entity);
   if (!s || s === "unavailable" || s === "unknown") return null;
   return s;
+}
+
+export function normalizeFontScale(value) {
+  if (typeof value !== "number" && typeof value !== "string") return 100;
+  const scale = Number(value);
+  if (!String(value).trim() || !Number.isFinite(scale)) return 100;
+  return Math.max(80, Math.min(200, Math.round(scale / 5) * 5));
 }

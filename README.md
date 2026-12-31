@@ -147,6 +147,24 @@ Select physical ports or slot keys offered by the editor for your gateway. `auto
 
 When the editor saves a non-`auto` `wan_port` or `wan2_port` value, it enables and persists `edit_special_ports`. The additive `custom_special_ports` option no longer applies after enabling edit mode.
 
+### Larger text for wall displays
+
+Open **Customize appearance** in the visual editor. Drag the font size slider and release it to preview the new size. **Reset font size (100%)** restores only the text size. Choose **Apply changes** to keep your font, color and opacity settings or **Back to editor** to discard the preview. For example, add these settings to an existing card:
+
+```yaml
+font_scale: 150
+use_theme_font: true
+```
+
+Text can wrap onto additional lines. Allow more vertical space in fixed-height dashboards. Port numbers and lettering inside hardware graphics keep their own scale.
+
+### Optional UniFi network sensors
+
+With Home Assistant 2027.1 or later, enable the optional readings for each card in the visual editor just below header telemetry. Both options are off by default. No YAML changes are needed. Missing, disabled, hidden, unknown or unavailable readings are omitted. The whole section disappears when no readings are available.
+
+- **Access points** show uplink RX and TX link rates and the number of active Wi-Fi 7 MLO links. The rates describe the wireless connection to the upstream device, not current traffic. UniFi disables both rate sensors by default. To show them, open the AP in Home Assistant under **Settings → Devices & services → Devices**, enable the uplink RX and TX diagnostic sensors if offered, then reload the dashboard.
+- **Gateways** show download, upload and ping from the latest completed UniFi speedtest. The card never starts a speedtest.
+
 ### Access point: compact or integrated layout
 
 ```yaml
@@ -251,6 +269,10 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | `show_header_button` | boolean | `true` | Show/hide header actions (restart, LED where available) and port/outlet badges. |
 | `show_panel_label` | boolean | `true` | Show/hide the FRONT PANEL label independently of the panel graphic. |
 | `show_telemetry` | boolean | `true` | Show/hide header telemetry. On UPS cards, also controls the battery summary, battery indicators, and UPS readings; on SmartPower cards, controls whole-device AC readings. Outlet readings remain available. |
+| `font_scale` | number | `100` | Card text size in percent, from 80 to 200 in steps of 5. |
+| `use_theme_font` | boolean | `false` | Use the Home Assistant theme's body and heading fonts when available. |
+| `show_speedtest` | boolean | `false` | Show available gateway speedtest results. |
+| `show_uplink_metrics` | boolean | `false` | Show available AP uplink rates and MLO link count. The upstream device remains visible when disabled. |
 | `show_panel` | boolean | `true` | Show/hide the visual front panel area. |
 | `background_opacity` | number | `100` | Background transparency in percent (`0` = transparent, `100` = opaque). |
 | `grid_options` | object | automatic | Home Assistant Sections layout override, for example `{columns: 24, rows: auto}`. This option is handled by Home Assistant. |

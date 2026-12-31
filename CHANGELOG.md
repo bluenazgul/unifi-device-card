@@ -1,5 +1,32 @@
 # Changelog
 
+## [v1.0.10]
+
+### ✨ Features
+
+- Adjust card text size from 80% to 200%, reset it to 100%, and optionally use theme fonts under **Customize appearance** in the visual editor or via YAML ([#349](https://github.com/bluenazgul/unifi-device-card/issues/349)).
+- Show available uplink RX/TX rates and active MLO link counts on access points, and the latest speedtest results on gateways. Missing readings stay hidden. Both options are off by default and can be enabled in the visual editor.
+
+### 🐛 Bug Fixes
+
+- Refresh port tooltips when external clients change through a live Home Assistant states getter. Exclude trackers marked `not_home` even if they retain their switch and port attributes.
+
+### ✨ Hints
+
+If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
+
+If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
+
+<a href="https://www.paypal.me/bluenazgul">
+  <img
+    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
+    alt="Donate with PayPal"
+    width="220"
+  />
+</a>
+
+<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
 ## [v1.0.9]
 
 ### 🐛 Bug Fixes

@@ -9,6 +9,7 @@ import {
   isOutletDeviceType,
   mergePortsWithLayout,
   loadUnifiDevices,
+  normalizeFontScale,
   normalizeUpsLayout,
 } from "./helpers.js";
 import { t } from "./translations.js";
@@ -409,6 +410,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
       if (this._config?.[slot.key]) nextDraft[slot.key] = this._config[slot.key];
     }
     this._draftColors = nextDraft;
+    this._draftFontScale = normalizeFontScale(this._config?.font_scale);
+    this._draftThemeFont = this._config?.use_theme_font === true;
+    this._draftOpacity = clampOpacity(this._config?.background_opacity);
     this._draftButtonThemeStyle = this._config?.button_theme_style !== false;
     this._draftButtonDefaultColor = this._config?.button_default_color !== false;
   }
@@ -595,6 +599,8 @@ class UnifiDeviceCardEditor extends HTMLElement {
     if (next.show_panel !== false) delete next.show_panel;
     if (next.show_header !== false) delete next.show_header;
     if (next.show_header_button !== false) delete next.show_header_button;
+    if (next.show_uplink_metrics !== true) delete next.show_uplink_metrics;
+    if (next.show_speedtest !== true) delete next.show_speedtest;
     if (next.show_panel_label !== false) delete next.show_panel_label;
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
@@ -636,6 +642,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
     if (!next.ports_per_row) delete next.ports_per_row;
     next.port_size = clampPortSize(next.port_size);
     if (next.port_size === 36) delete next.port_size;
+    next.font_scale = normalizeFontScale(next.font_scale);
+    if (next.font_scale === 100) delete next.font_scale;
+    if (next.use_theme_font !== true) delete next.use_theme_font;
     next.ap_scale = clampApScale(next.ap_scale);
     if (next.ap_scale === 100) delete next.ap_scale;
     if (next.ap_compact_view !== true) delete next.ap_compact_view;
@@ -650,15 +659,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
   _emitDraftPreviewConfig() {
     const base = { ...(this._colorStepBaseConfig || this._config || {}) };
-    base.button_theme_style = this._draftButtonThemeStyle ? undefined : false;
-    base.button_default_color = this._draftButtonThemeStyle || this._draftButtonDefaultColor ? undefined : false;
-    for (const slot of COLOR_SLOTS) {
-      const isButtonSlot = slot.key.startsWith("button_") && !["button_theme_style", "button_default_color"].includes(slot.key);
-      base[slot.key] = !isButtonSlot || (!this._draftButtonThemeStyle && !this._draftButtonDefaultColor)
-        ? this._draftColors[slot.key] || undefined
-        : undefined;
-    }
-    this._dispatchConfig(base);
+    this._dispatchConfig({ ...base, ...this._appearanceDraft() });
   }
 
   _onDeviceChange(ev) {
@@ -711,7 +712,9 @@ class UnifiDeviceCardEditor extends HTMLElement {
   }
 
   _onBackgroundOpacityInput(ev) {
-    this._emitConfig({ background_opacity: clampOpacity(ev.target.value) });
+    this._draftOpacity = clampOpacity(ev.target.value);
+    this._emitDraftPreviewConfig();
+    this._render();
   }
 
   _onOpenColorStep() {
@@ -802,8 +805,11 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this._render();
   }
 
-  _onApplyDraftColors() {
+  _appearanceDraft() {
     const payload = {
+      font_scale: this._draftFontScale === 100 ? undefined : this._draftFontScale,
+      use_theme_font: this._draftThemeFont || undefined,
+      background_opacity: this._draftOpacity === 100 ? undefined : this._draftOpacity,
       button_theme_style: this._draftButtonThemeStyle ? undefined : false,
       button_default_color: this._draftButtonThemeStyle || this._draftButtonDefaultColor ? undefined : false,
     };
@@ -813,7 +819,11 @@ class UnifiDeviceCardEditor extends HTMLElement {
         ? this._draftColors[slot.key] || undefined
         : undefined;
     }
-    this._emitConfig(payload);
+    return payload;
+  }
+
+  _onApplyDraftColors() {
+    this._emitConfig(this._appearanceDraft());
     this._activeColorSlot = "";
     this._editorStep = "main";
     this._colorStepBaseConfig = null;
@@ -1452,6 +1462,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const selectedDevice = this._devices.find((d) => d.id === deviceValue) || null;
     const selectedType = this._deviceCtx?.type || selectedDevice?.type || null;
     const isApDevice = selectedType === "access_point";
+    const metricOption = isApDevice ? "show_uplink_metrics" : selectedType === "gateway" ? "show_speedtest" : null;
     const isSwitchDevice = selectedType === "switch";
     const isUpsDevice = selectedType === "ups";
     const isPowerDevice = selectedType === "power_distribution";
@@ -1482,7 +1493,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const portLedBlinkRateRj45 = portLedBlinkRate(this._config?.port_led_blink_speed_rj45 ?? this._config?.port_led_blink_speed);
     const portLedBlinkRateSfp = portLedBlinkRate(this._config?.port_led_blink_speed_sfp ?? this._config?.port_led_blink_speed);
     const forceSequentialPorts = this._config?.force_sequential_ports === true;
-    const backgroundOpacity = clampOpacity(this._config?.background_opacity);
+    const backgroundOpacity = this._draftOpacity ?? 100;
     const colorStepOpen = this._editorStep === "colors";
     const activeColorSlot = COLOR_SLOT_BY_KEY[this._activeColorSlot] || null;
     const activeParsedColor = parseColorWithAlpha(this._draftColors[this._activeColorSlot] || "") || null;
@@ -1492,6 +1503,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const activePickerHex = this._resolveSlotPickerHex(activeColorSlot);
     const portsPerRow = this._config?.ports_per_row || "";
     const portSize = clampPortSize(this._config?.port_size);
+    const fontScale = this._draftFontScale ?? 100;
     const apScale = clampApScale(this._config?.ap_scale);
     const apCompactView = this._config?.ap_compact_view === true;
     const apCompactShowHeaderTelemetry = showTelemetry && this._config?.ap_compact_show_header_telemetry === true;
@@ -1595,6 +1607,14 @@ class UnifiDeviceCardEditor extends HTMLElement {
           </label>
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
+
+        ${metricOption ? `
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="${metricOption}" type="checkbox" ${this._config?.[metricOption] === true ? "checked" : ""}>
+            <span>${escapeHtml(this._t(`editor_${metricOption}_text`))}</span>
+          </label>
+        </div>` : ""}
 
         <div class="field">
           <label class="checkbox-row">
@@ -1824,6 +1844,15 @@ class UnifiDeviceCardEditor extends HTMLElement {
             <button type="button" class="nav-btn secondary" id="back_from_color_editor">← ${escapeHtml(this._t("editor_colors_back"))}</button>
             <button type="button" class="nav-btn danger" id="reset_all_colors">${escapeHtml(this._t("editor_colors_reset_all"))}</button>
           </div>
+          <div class="field">
+            <label for="font_scale">${escapeHtml(this._t("editor_font_scale"))} · <output for="font_scale">${fontScale}%</output></label>
+            <input id="font_scale" type="range" min="80" max="200" step="5" value="${fontScale}">
+            <button type="button" class="nav-btn secondary" id="reset_font_scale">${escapeHtml(this._t("editor_reset_font_scale"))} (100%)</button>
+            <label class="checkbox-row">
+              <input id="use_theme_font" type="checkbox" ${this._draftThemeFont ? "checked" : ""}>
+              <span>${escapeHtml(this._t("editor_use_theme_font"))}</span>
+            </label>
+          </div>
           <div class="hint">${escapeHtml(this._t("editor_colors_step_hint"))}</div>
           <div class="field opacity-field">
             <label>${escapeHtml(this._t("editor_bg_opacity_label"))}: ${escapeHtml(backgroundOpacity)}%</label>
@@ -1898,6 +1927,10 @@ class UnifiDeviceCardEditor extends HTMLElement {
       this.shadowRoot.getElementById(key)
         ?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? undefined : false }));
     }
+    if (metricOption) {
+      this.shadowRoot.getElementById(metricOption)
+        ?.addEventListener("change", (ev) => this._emitConfig({ [metricOption]: ev.target.checked }));
+    }
     this.shadowRoot.getElementById("show_telemetry")
       ?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
     this.shadowRoot.getElementById("show_panel")
@@ -1949,6 +1982,24 @@ class UnifiDeviceCardEditor extends HTMLElement {
       ?.addEventListener("change", (ev) => this._onForceSequentialPortsChange(ev));
     this.shadowRoot.getElementById("port_size")
       ?.addEventListener("change", (ev) => this._onPortSizeInput(ev));
+    const fontSlider = this.shadowRoot.getElementById("font_scale");
+    fontSlider?.addEventListener("input", () => {
+      this.shadowRoot.querySelector('output[for="font_scale"]').textContent = `${fontSlider.value}%`;
+    });
+    fontSlider?.addEventListener("change", () => {
+      this._draftFontScale = normalizeFontScale(fontSlider.value);
+      this._emitDraftPreviewConfig();
+    });
+    this.shadowRoot.getElementById("reset_font_scale")?.addEventListener("click", () => {
+      this._draftFontScale = 100;
+      this._emitDraftPreviewConfig();
+      this._render();
+    });
+    this.shadowRoot.getElementById("use_theme_font")
+      ?.addEventListener("change", (ev) => {
+        this._draftThemeFont = ev.target.checked;
+        this._emitDraftPreviewConfig();
+      });
     this.shadowRoot.getElementById("ap_scale")
       ?.addEventListener("change", (ev) => this._onApScaleInput(ev));
     this.shadowRoot.getElementById("device_layout")
