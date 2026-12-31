@@ -42,7 +42,7 @@ const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
 
-async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
+async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = []) {
   const device = {
     id: "device", name: "Office", model_id: model, model,
     config_entry_id: "unifi", connections: [["mac", mac]],
@@ -78,6 +78,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false) {
     const port = childPorts && entity.unique_id.match(/_(\d+)$/)?.[1];
     return { ...entity, platform: "unifi", device_id: port ? `child-${port}` : device.id };
   });
+  entities.push(...extraEntities.map((entity) => ({ platform: "unifi", device_id: device.id, ...entity })));
   const states = {
     "sensor.cpu": state(10, { unit_of_measurement: "%" }),
     "sensor.cpu_fallback": state(20, { unit_of_measurement: "%" }),
@@ -1148,4 +1149,51 @@ test("port tooltips follow external trackers when hass wrappers share a live sta
   delete states["device_tracker.desk"];
   refresh();
   assert.ok(!card.shadowRoot.innerHTML.includes("Desk PC"));
+});
+
+test("AP uplink readings appear independently and disappear when unavailable", async () => {
+  for (const compact of [false, true]) {
+    const { card } = await fixture("U7PRO", { ap_compact_view: compact }, false, [
+      { entity_id: "sensor.down", translation_key: "device_uplink_rx_rate" },
+      { entity_id: "sensor.up", unique_id: `device_uplink_tx_rate-${mac}` },
+      { entity_id: "sensor.links", translation_key: "device_uplink_mlo_links" },
+      { entity_id: "sensor.ping", translation_key: "speedtest_ping" },
+    ]);
+    const metrics = () => card.shadowRoot.querySelector(".network-metrics");
+    assert.equal(metrics(), null);
+    update(card, {
+      "sensor.down": state(866, { unit_of_measurement: "Mbit/s" }),
+      "sensor.up": state("unknown"),
+      "sensor.links": state(0),
+      "sensor.ping": state(10),
+    });
+    assert.match(metrics().textContent, /RX\s+866 Mbit\/s/);
+    assert.match(metrics().textContent, /MLO\s+0/);
+    assert.doesNotMatch(metrics().textContent, /TX|Ping/);
+    update(card, { "sensor.up": state(1200, { unit_of_measurement: "kbit/s" }), "sensor.links": state(2) });
+    assert.match(metrics().textContent, /TX\s+1200 kbit\/s/);
+    assert.match(metrics().textContent, /MLO\s+2/);
+    update(card, { "sensor.up": undefined, "sensor.down": state("unavailable"), "sensor.links": state("") });
+    assert.equal(metrics(), null);
+  }
+});
+
+test("gateway speedtest only shows enabled results for this device", async () => {
+  const { card, calls } = await fixture("UDMPRO", { dynamic_port_details: true }, false, [
+    { entity_id: "sensor.down", translation_key: "speedtest_download" },
+    { entity_id: "sensor.up", translation_key: "speedtest_upload", disabled_by: "user" },
+    { entity_id: "sensor.ping", translation_key: "speedtest_ping" },
+    { entity_id: "sensor.other", translation_key: "speedtest_upload", device_id: "other" },
+  ]);
+  update(card, {
+    "sensor.down": state(123.4, { unit_of_measurement: "Mbit/s" }),
+    "sensor.up": state(45),
+    "sensor.other": state(50),
+    "sensor.ping": state(12, { unit_of_measurement: "ms" }),
+  });
+  const metrics = card.shadowRoot.querySelector(".network-metrics").textContent;
+  assert.match(metrics, /Download\s+123.4 Mbit\/s/);
+  assert.match(metrics, /Ping\s+12 ms/);
+  assert.doesNotMatch(metrics, /Upload/);
+  assert.deepEqual(calls, []);
 });

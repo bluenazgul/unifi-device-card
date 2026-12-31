@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ✨ Features
+
+- Show available uplink RX/TX rates and active MLO link counts on access points, and the latest speedtest results on gateways. Missing readings stay hidden.
+
 ### 🐛 Bug Fixes
 
 - Refresh port tooltips when external clients change through a live Home Assistant states getter. Exclude trackers marked `not_home` even if they retain their switch and port attributes.

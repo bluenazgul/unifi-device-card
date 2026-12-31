@@ -147,6 +147,13 @@ Select physical ports or slot keys offered by the editor for your gateway. `auto
 
 When the editor saves a non-`auto` `wan_port` or `wan2_port` value, it enables and persists `edit_special_ports`. The additive `custom_special_ports` option no longer applies after enabling edit mode.
 
+### Optional UniFi network sensors
+
+With Home Assistant 2027.1 or later, the card automatically shows available readings from the selected device. No YAML changes are needed. Missing, disabled, hidden, unknown or unavailable readings are omitted. The whole section disappears when no readings are available.
+
+- **Access points** show uplink RX and TX link rates and the number of active Wi-Fi 7 MLO links. The rates describe the wireless connection to the upstream device, not current traffic. UniFi disables both rate sensors by default. To show them, open the AP in Home Assistant under **Settings → Devices & services → Devices**, enable the uplink RX and TX diagnostic sensors if offered, then reload the dashboard.
+- **Gateways** show download, upload and ping from the latest completed UniFi speedtest. The card never starts a speedtest.
+
 ### Access point: compact or integrated layout
 
 ```yaml
