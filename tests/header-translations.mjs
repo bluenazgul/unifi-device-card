@@ -21,6 +21,10 @@ for (const [language, heading] of Object.entries(headings)) {
   test(`${language}: header visibility controls use localized editor text`, () => {
     const strings = getTranslations(language);
     assert.equal(strings.editor_header_label, heading);
+    for (const key of ["editor_font_scale", "editor_reset_font_scale", "editor_use_theme_font"]) {
+      assert.ok(strings[key]?.trim());
+      if (language !== "en") assert.notEqual(strings[key], getTranslations("en")[key]);
+    }
     for (const control of controls) {
       const key = `editor_${control}_text`;
       assert.ok(strings[key]?.trim(), `${language}: missing ${key}`);

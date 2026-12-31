@@ -1236,3 +1236,99 @@ test("network metric visibility follows the device-specific editor checkbox", as
     }
   }
 });
+
+test("font controls preserve network settings and remove default values on reset", async () => {
+  const { card } = await fixture();
+  const editor = new Editor();
+  editor._hass = { language: "de", states: {} };
+  editor._deviceCtx = card._ctx;
+  editor._config = { device_id: "device", show_speedtest: true };
+  editor._dispatchConfig = (config) => {
+    editor._config = config;
+    card.setConfig(config);
+    editor._render();
+  };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  field("open_color_editor").click();
+  assert.ok(field("font_scale").closest(".color-step:not(.hidden)"));
+  assert.equal(field("font_scale").value, "100");
+  assert.ok(!field("use_theme_font").hasAttribute("checked"));
+  for (const scale of [150, 100]) {
+    const slider = field("font_scale");
+    slider.value = String(scale);
+    slider.dispatchEvent(new window.Event("input"));
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, `${scale}%`);
+    slider.dispatchEvent(new window.Event("change"));
+    const toggle = field("use_theme_font");
+    toggle.checked = scale !== 100;
+    toggle.dispatchEvent(new window.Event("change"));
+    field("apply_color_editor").click();
+    assert.equal(editor._config.font_scale, scale === 100 ? undefined : scale);
+    assert.equal(editor._config.use_theme_font, scale === 100 ? undefined : true);
+    assert.equal(editor._config.show_speedtest, true);
+    const css = card.shadowRoot.querySelector("style").textContent;
+    assert.ok(css.includes(`--udc-font-scale: ${scale / 100};`));
+    assert.equal(css.includes("--ha-font-family-body"), scale !== 100);
+    field("open_color_editor").click();
+  }
+});
+
+test("font scale is bounded and rounded for manual YAML settings", async () => {
+  const { card } = await fixture();
+  for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
+    card.setConfig({ device_id: "device", font_scale: value });
+    assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+  }
+});
+
+test("appearance preview combines fonts, opacity and colors and Back restores the original", () => {
+  const editor = new Editor();
+  const original = { device_id: "office", font_scale: 120, background_opacity: 80 };
+  editor._hass = { language: "de", states: {} };
+  editor._config = original;
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  assert.equal(field("open_color_editor").textContent, "Darstellung anpassen");
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    for (const [id, value] of [["font_scale", "160"], ["background_opacity", "45"]]) {
+      field(id).value = value;
+      field(id).dispatchEvent(new window.Event("change"));
+    }
+    editor._setDraftColor("background_color", "#123456");
+    const draft = { ...original, font_scale: 160, background_opacity: 45, background_color: "#123456" };
+    for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.ok(field("font_scale").closest(".color-step.hidden"));
+    if (!apply) assert.deepEqual(editor._config, original);
+    else for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
+  }
+});
+
+test("font reset previews 100%, supports Back and preserves other appearance settings", () => {
+  const editor = new Editor();
+  const original = {
+    device_id: "office", font_scale: 155, use_theme_font: true,
+    background_opacity: 65, background_color: "#123456",
+  };
+  editor._config = original;
+  editor._hass = { language: "de", states: {} };
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    assert.equal(field("font_scale").value, "155");
+    field("reset_font_scale").click();
+    assert.equal(field("font_scale").value, "100");
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, "100%");
+    assert.equal(editor._config.font_scale, undefined);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.equal(editor._config.font_scale, apply ? undefined : 155);
+    for (const key of ["use_theme_font", "background_opacity", "background_color"]) {
+      assert.equal(editor._config[key], original[key]);
+    }
+  }
+});

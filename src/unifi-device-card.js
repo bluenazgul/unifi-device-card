@@ -29,6 +29,7 @@ import {
   mergeSpecialsWithLayout,
   normalizeLinkLedColor,
   normalizePositivePortNumbers,
+  normalizeFontScale,
   normalizeUpsLayout,
   normalizeLagGroups,
   normalizePortNames,
@@ -2223,6 +2224,8 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _styles() {
+    const fontScale = normalizeFontScale(this._config?.font_scale) / 100;
+    const themeFont = this._config?.use_theme_font === true;
     return `<style>
       :host {
         /* Fill the grid cell a sections view assigns. The section stretches
@@ -2245,6 +2248,7 @@ class UnifiDeviceCard extends HTMLElement {
         --udc-rsm: 8px;
         --udc-port-size: 36px;
         --udc-ap-scale: 1;
+        --udc-font-scale: ${fontScale};
       }
 
       ha-card {
@@ -2284,7 +2288,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .title {
-        font-size: 1.05rem;
+        font-size: calc(1.05rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: -.02em;
         white-space: nowrap;
@@ -2294,7 +2298,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .subtitle {
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         color: var(--udc-meta-color, var(--udc-muted));
       }
 
@@ -2327,7 +2331,7 @@ class UnifiDeviceCard extends HTMLElement {
         display: flex;
         gap: 6px;
         align-items: baseline;
-        font-size: 0.73rem;
+        font-size: calc(0.73rem * var(--udc-font-scale));
         min-width: 0;
         color: var(--udc-telemetry-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -2354,7 +2358,7 @@ class UnifiDeviceCard extends HTMLElement {
         border: 1px solid var(--udc-button-border-color, var(--udc-border));
         border-radius: 20px;
         padding: 2px 8px;
-        font-size: 0.68rem;
+        font-size: calc(0.68rem * var(--udc-font-scale));
         font-weight: 600;
         white-space: nowrap;
         color: var(--udc-button-secondary-text-color, var(--udc-dim));
@@ -2372,7 +2376,7 @@ class UnifiDeviceCard extends HTMLElement {
 
       .chip.compact {
         padding: 1px 7px;
-        font-size: 0.64rem;
+        font-size: calc(0.64rem * var(--udc-font-scale));
       }
 
       .chip .dot {
@@ -2410,7 +2414,7 @@ class UnifiDeviceCard extends HTMLElement {
       .ups-summary-item { min-width: 0; }
       .ups-meter { height: 6px; border-radius: 4px; background: var(--divider-color, #405269); overflow: hidden; margin-top: 7px; }
       .ups-meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary-color, #0090d9); }
-      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: .8rem; }
+      .ups-action-error { margin-top: 8px; color: var(--error-color, #e86b6b); font-size: calc(.8rem * var(--udc-font-scale)); }
       .action-btn[aria-busy]:disabled { opacity: .55; cursor: default; }
       .ups-outlet-power { font-size: 8px; white-space: nowrap; }
 
@@ -2910,7 +2914,7 @@ class UnifiDeviceCard extends HTMLElement {
       .frontpanel.no-panel-bg { background: var(--udc-chrome-bg, transparent); }
 
       .panel-label {
-        font-size: 0.63rem;
+        font-size: calc(0.63rem * var(--udc-font-scale));
         font-weight: 700;
         letter-spacing: .1em;
         text-transform: uppercase;
@@ -4260,7 +4264,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-title {
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 700;
         margin-bottom: 8px;
         color: var(--udc-special-port-label-color, var(--primary-text-color, var(--udc-text)));
@@ -4273,7 +4277,7 @@ class UnifiDeviceCard extends HTMLElement {
         border-radius: 3px;
         background: var(--udc-accent);
         color: #fff;
-        font-size: .62rem;
+        font-size: calc(.62rem * var(--udc-font-scale));
         line-height: 1.2;
         vertical-align: 1px;
       }
@@ -4301,7 +4305,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-label {
-        font-size: 0.67rem;
+        font-size: calc(0.67rem * var(--udc-font-scale));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: .06em;
@@ -4309,7 +4313,7 @@ class UnifiDeviceCard extends HTMLElement {
       }
 
       .detail-value {
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         font-weight: 600;
         color: var(--udc-value-color, var(--primary-text-color, var(--udc-text)));
       }
@@ -4327,7 +4331,7 @@ class UnifiDeviceCard extends HTMLElement {
 
       .action-btn {
         font: inherit;
-        font-size: 0.8rem;
+        font-size: calc(0.8rem * var(--udc-font-scale));
         font-weight: 600;
         padding: 6px 14px;
         border-radius: var(--udc-rsm);
@@ -4357,14 +4361,14 @@ class UnifiDeviceCard extends HTMLElement {
 
       .muted {
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.82rem;
+        font-size: calc(0.82rem * var(--udc-font-scale));
       }
 
       .empty-state,
       .loading-state {
         padding: 24px 18px;
         color: var(--secondary-text-color, var(--udc-muted));
-        font-size: 0.85rem;
+        font-size: calc(0.85rem * var(--udc-font-scale));
         display: flex;
         align-items: center;
         gap: 10px;
@@ -4379,6 +4383,26 @@ class UnifiDeviceCard extends HTMLElement {
         animation: spin .7s linear infinite;
         flex-shrink: 0;
       }
+
+      ${themeFont ? `
+      ha-card, .chip, .action-btn {
+        font-family: var(--ha-font-family-body, var(--primary-font-family, inherit));
+      }
+      .title, .detail-title {
+        font-family: var(--ha-font-family-heading, inherit);
+      }` : ""}
+
+      ${fontScale > 1 || themeFont ? `
+      .header, .header-actions, .meta-row { flex-wrap: wrap; }
+      .header-info { flex-basis: 12em; }
+      .header-actions, .chip, .action-btn { max-width: 100%; box-sizing: border-box; }
+      .title, .subtitle, .chip, .meta-label, .action-btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .meta-list, .meta-row, .detail-item, .section { min-width: 0; overflow-wrap: anywhere; }
+      .detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7rem * var(--udc-font-scale))), 1fr)); }
+      .network-values .detail-item { flex-shrink: 1; }` : ""}
 
       @keyframes spin {
         to { transform: rotate(360deg); }

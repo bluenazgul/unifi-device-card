@@ -3011,3 +3011,10 @@ export function getPortSpeedText(hass, port) {
   if (!s || s === "unavailable" || s === "unknown") return null;
   return s;
 }
+
+export function normalizeFontScale(value) {
+  if (typeof value !== "number" && typeof value !== "string") return 100;
+  const scale = Number(value);
+  if (!String(value).trim() || !Number.isFinite(scale)) return 100;
+  return Math.max(80, Math.min(200, Math.round(scale / 5) * 5));
+}
