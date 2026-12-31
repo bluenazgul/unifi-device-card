@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.1ca1354 */
+/* UniFi Device Card 0.0.0-dev.2823047 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -3260,6 +3260,20 @@ function pickAttribute(attrs, keys = []) {
   }
   return null;
 }
+var NETWORK_METRICS = {
+  access_point: ["device_uplink_rx_rate", "device_uplink_tx_rate", "device_uplink_mlo_links"],
+  gateway: ["speedtest_download", "speedtest_upload", "speedtest_ping"]
+};
+function discoverNetworkMetrics(type, entities) {
+  const metrics = {};
+  for (const key of NETWORK_METRICS[type] || []) {
+    const sensor = entities.find(
+      (entity) => entity.entity_id.startsWith("sensor.") && entity.platform === "unifi" && (entity.translation_key === key || entity.unique_id?.startsWith(`${key}-`))
+    );
+    if (sensor) metrics[key] = sensor.entity_id;
+  }
+  return metrics;
+}
 function discoverApUplinkEntities(entities) {
   const result = {
     uplink_mac_entity: null,
@@ -4218,6 +4232,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
     online_entity: getDeviceOnlineEntity(directEntities),
     ...deviceStats,
     ap_uplink: apUplink,
+    network_metrics: discoverNetworkMetrics(type, directEntities),
     reboot_entity: getDeviceRebootEntity(directEntities),
     ...telemetry,
     outlet_entities: getDeviceOutletEntities(allEntities, identity),
@@ -4778,6 +4793,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Show model and firmware",
     editor_show_header_button_text: "Show header buttons and port badge",
     editor_show_panel_label_text: "Show front panel label",
+    editor_show_uplink_metrics_text: "Show uplink rates and MLO links",
+    editor_show_speedtest_text: "Show speedtest results",
     editor_telemetry_toggle_label: "Header telemetry",
     editor_telemetry_toggle_text: "Show telemetry data in the card header",
     editor_telemetry_toggle_hint: "Enabled by default. Disable to hide CPU, memory, and temperature rows in the header.",
@@ -5042,6 +5059,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Modell und Firmware anzeigen",
     editor_show_header_button_text: "Header-Schaltfl\xE4chen und Port-Badge anzeigen",
     editor_show_panel_label_text: "Frontpanel-Beschriftung anzeigen",
+    editor_show_uplink_metrics_text: "Uplink-Raten und MLO-Links anzeigen",
+    editor_show_speedtest_text: "Speedtest-Ergebnisse anzeigen",
     editor_telemetry_toggle_label: "Header-Telemetrie",
     editor_telemetry_toggle_text: "Telemetriedaten im Karten-Header anzeigen",
     editor_telemetry_toggle_hint: "Standardm\xE4\xDFig aktiviert. Deaktivieren blendet CPU-, Speicher- und Temperaturzeilen im Header aus.",
@@ -5306,6 +5325,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Model en firmware tonen",
     editor_show_header_button_text: "Kopknoppen en poortbadge tonen",
     editor_show_panel_label_text: "Frontpaneellabel tonen",
+    editor_show_uplink_metrics_text: "Uplinksnelheden en MLO-links tonen",
+    editor_show_speedtest_text: "Speedtestresultaten tonen",
     editor_telemetry_toggle_label: "Headertelemetrie",
     editor_telemetry_toggle_text: "Telemetriegegevens in de kaartkop tonen",
     editor_telemetry_toggle_hint: "Standaard ingeschakeld. Uitschakelen verbergt CPU-, geheugen- en temperatuurregels in de kop.",
@@ -5567,6 +5588,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Afficher le mod\xE8le et le firmware",
     editor_show_header_button_text: "Afficher les boutons et le compteur de ports",
     editor_show_panel_label_text: "Afficher le libell\xE9 du panneau avant",
+    editor_show_uplink_metrics_text: "Afficher les d\xE9bits de liaison montante et les liens MLO",
+    editor_show_speedtest_text: "Afficher les r\xE9sultats du test de d\xE9bit",
     editor_telemetry_toggle_label: "T\xE9l\xE9m\xE9trie d\u2019en-t\xEAte",
     editor_telemetry_toggle_text: "Afficher les donn\xE9es de t\xE9l\xE9m\xE9trie dans l\u2019en-t\xEAte",
     editor_telemetry_toggle_hint: "Activ\xE9 par d\xE9faut. D\xE9sactivez pour masquer les lignes CPU, m\xE9moire et temp\xE9rature dans l\u2019en-t\xEAte.",
@@ -5828,6 +5851,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Mostrar modelo y firmware",
     editor_show_header_button_text: "Mostrar botones y contador de puertos",
     editor_show_panel_label_text: "Mostrar etiqueta del panel frontal",
+    editor_show_uplink_metrics_text: "Mostrar velocidades de enlace ascendente y enlaces MLO",
+    editor_show_speedtest_text: "Mostrar resultados de la prueba de velocidad",
     editor_telemetry_toggle_label: "Telemetr\xEDa del encabezado",
     editor_telemetry_toggle_text: "Mostrar datos de telemetr\xEDa en el encabezado",
     editor_telemetry_toggle_hint: "Activado por defecto. Desact\xEDvalo para ocultar CPU, memoria y temperatura en el encabezado.",
@@ -6089,6 +6114,8 @@ var TRANSLATIONS = {
     editor_show_header_text: "Mostra modello e firmware",
     editor_show_header_button_text: "Mostra pulsanti e contatore delle porte",
     editor_show_panel_label_text: "Mostra etichetta del pannello frontale",
+    editor_show_uplink_metrics_text: "Mostra velocit\xE0 di uplink e collegamenti MLO",
+    editor_show_speedtest_text: "Mostra risultati dello speed test",
     editor_telemetry_toggle_label: "Telemetria header",
     editor_telemetry_toggle_text: "Mostra i dati di telemetria nell\u2019header",
     editor_telemetry_toggle_hint: "Abilitato per default. Disattiva per nascondere CPU, memoria e temperatura nell\u2019header.",
@@ -6317,6 +6344,8 @@ TRANSLATIONS.sv = {
   editor_show_header_text: "Visa modell och firmware",
   editor_show_header_button_text: "Visa knappar i sidhuvudet och portr\xE4knare",
   editor_show_panel_label_text: "Visa frontpanelens etikett",
+  editor_show_uplink_metrics_text: "Visa uppl\xE4nkshastigheter och MLO-l\xE4nkar",
+  editor_show_speedtest_text: "Visa resultat fr\xE5n hastighetstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Visa telemetridata i kortets header",
   editor_telemetry_toggle_hint: "Aktiverat som standard. Inaktivera f\xF6r att d\xF6lja CPU-, minnes- och temperaturrader i headern.",
@@ -6414,6 +6443,8 @@ TRANSLATIONS.da = {
   editor_show_header_text: "Vis model og firmware",
   editor_show_header_button_text: "Vis knapper i sidehovedet og portt\xE6ller",
   editor_show_panel_label_text: "Vis frontpanelets etiket",
+  editor_show_uplink_metrics_text: "Vis uplinkhastigheder og MLO-links",
+  editor_show_speedtest_text: "Vis resultater fra hastighedstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Vis telemetridata i kortets header",
   editor_telemetry_toggle_hint: "Aktiveret som standard. Sl\xE5 fra for at skjule CPU-, hukommelses- og temperaturlinjer i headeren.",
@@ -6511,6 +6542,8 @@ TRANSLATIONS.no = {
   editor_show_header_text: "Vis modell og fastvare",
   editor_show_header_button_text: "Vis knapper i overskriften og portteller",
   editor_show_panel_label_text: "Vis etikett p\xE5 frontpanelet",
+  editor_show_uplink_metrics_text: "Vis uplink-hastigheter og MLO-lenker",
+  editor_show_speedtest_text: "Vis resultater fra hastighetstest",
   editor_telemetry_toggle_label: "Headertelemetri",
   editor_telemetry_toggle_text: "Vis telemetridata i kortoverskriften",
   editor_telemetry_toggle_hint: "Aktivert som standard. Sl\xE5 av for \xE5 skjule CPU-, minne- og temperaturrader i overskriften.",
@@ -6608,6 +6641,8 @@ TRANSLATIONS.fi = {
   editor_show_header_text: "N\xE4yt\xE4 malli ja laiteohjelmisto",
   editor_show_header_button_text: "N\xE4yt\xE4 otsakkeen painikkeet ja porttilaskuri",
   editor_show_panel_label_text: "N\xE4yt\xE4 etupaneelin teksti",
+  editor_show_uplink_metrics_text: "N\xE4yt\xE4 uplink-nopeudet ja MLO-linkit",
+  editor_show_speedtest_text: "N\xE4yt\xE4 nopeustestin tulokset",
   editor_telemetry_toggle_label: "Otsakkeen telemetria",
   editor_telemetry_toggle_text: "N\xE4yt\xE4 telemetriatiedot kortin otsakkeessa",
   editor_telemetry_toggle_hint: "K\xE4yt\xF6ss\xE4 oletuksena. Poista k\xE4yt\xF6st\xE4 piilottaaksesi CPU-, muisti- ja l\xE4mp\xF6tilarivit otsakkeesta.",
@@ -6705,6 +6740,8 @@ TRANSLATIONS.pl = {
   editor_show_header_text: "Poka\u017C model i oprogramowanie sprz\u0119towe",
   editor_show_header_button_text: "Poka\u017C przyciski w nag\u0142\xF3wku i licznik port\xF3w",
   editor_show_panel_label_text: "Poka\u017C etykiet\u0119 panelu przedniego",
+  editor_show_uplink_metrics_text: "Poka\u017C pr\u0119dko\u015Bci \u0142\u0105cza nadrz\u0119dnego i \u0142\u0105cza MLO",
+  editor_show_speedtest_text: "Poka\u017C wyniki testu pr\u0119dko\u015Bci",
   editor_telemetry_toggle_label: "Telemetria nag\u0142\xF3wka",
   editor_telemetry_toggle_text: "Poka\u017C dane telemetryczne w nag\u0142\xF3wku karty",
   editor_telemetry_toggle_hint: "Domy\u015Blnie w\u0142\u0105czone. Wy\u0142\u0105cz, aby ukry\u0107 w nag\u0142\xF3wku wiersze CPU, pami\u0119ci i temperatury.",
@@ -6802,6 +6839,8 @@ TRANSLATIONS.cs = {
   editor_show_header_text: "Zobrazit model a firmware",
   editor_show_header_button_text: "Zobrazit tla\u010D\xEDtka v z\xE1hlav\xED a po\u010D\xEDtadlo port\u016F",
   editor_show_panel_label_text: "Zobrazit popisek p\u0159edn\xEDho panelu",
+  editor_show_uplink_metrics_text: "Zobrazit rychlosti uplinku a spojen\xED MLO",
+  editor_show_speedtest_text: "Zobrazit v\xFDsledky testu rychlosti",
   editor_telemetry_toggle_label: "Telemetrie z\xE1hlav\xED",
   editor_telemetry_toggle_text: "Zobrazit telemetrii v z\xE1hlav\xED karty",
   editor_telemetry_toggle_hint: "Ve v\xFDchoz\xEDm stavu zapnuto. Vypnut\xEDm skryjete \u0159\xE1dky CPU, pam\u011Bti a teploty v z\xE1hlav\xED.",
@@ -7454,6 +7493,8 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     if (next.show_panel !== false) delete next.show_panel;
     if (next.show_header !== false) delete next.show_header;
     if (next.show_header_button !== false) delete next.show_header_button;
+    if (next.show_uplink_metrics !== true) delete next.show_uplink_metrics;
+    if (next.show_speedtest !== true) delete next.show_speedtest;
     if (next.show_panel_label !== false) delete next.show_panel_label;
     if (next.show_back_panel !== false) delete next.show_back_panel;
     if (next.outlet_power_badges !== true) delete next.outlet_power_badges;
@@ -8183,6 +8224,7 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const selectedDevice = this._devices.find((d) => d.id === deviceValue) || null;
     const selectedType = this._deviceCtx?.type || selectedDevice?.type || null;
     const isApDevice = selectedType === "access_point";
+    const metricOption = isApDevice ? "show_uplink_metrics" : selectedType === "gateway" ? "show_speedtest" : null;
     const isSwitchDevice = selectedType === "switch";
     const isUpsDevice = selectedType === "ups";
     const isPowerDevice = selectedType === "power_distribution";
@@ -8299,6 +8341,14 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
           </label>
           <div class="hint">${escapeHtml(this._t(isPowerDevice ? "editor_power_telemetry_hint" : isUpsDevice ? "editor_ups_telemetry_hint" : "editor_telemetry_toggle_hint"))}</div>
         </div>
+
+        ${metricOption ? `
+        <div class="field">
+          <label class="checkbox-row">
+            <input id="${metricOption}" type="checkbox" ${this._config?.[metricOption] === true ? "checked" : ""}>
+            <span>${escapeHtml(this._t(`editor_${metricOption}_text`))}</span>
+          </label>
+        </div>` : ""}
 
         <div class="field">
           <label class="checkbox-row">
@@ -8593,6 +8643,9 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     for (const key of ["show_header", "show_header_button", "show_panel_label", "confirm_restart_actions"]) {
       this.shadowRoot.getElementById(key)?.addEventListener("change", (ev) => this._emitConfig({ [key]: ev.target.checked ? void 0 : false }));
     }
+    if (metricOption) {
+      this.shadowRoot.getElementById(metricOption)?.addEventListener("change", (ev) => this._emitConfig({ [metricOption]: ev.target.checked }));
+    }
     this.shadowRoot.getElementById("show_telemetry")?.addEventListener("change", (ev) => this._onShowTelemetryChange(ev));
     this.shadowRoot.getElementById("show_panel")?.addEventListener("change", (ev) => this._onShowPanelChange(ev));
     this.shadowRoot.getElementById("show_back_panel")?.addEventListener("change", (ev) => this._onShowBackPanelChange(ev));
@@ -8675,7 +8728,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.1ca1354";
+var VERSION = "0.0.0-dev.2823047";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -9235,6 +9288,42 @@ var UnifiDeviceCard = class extends HTMLElement {
     const ringColor = ledEnabled ? this._apLedColorValue() || defaultColor : "#868b93";
     return { ledEntity, ledEnabled, ringColor };
   }
+  _enabledNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === true) return this._ctx.network_metrics;
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === true) return this._ctx.network_metrics;
+    return null;
+  }
+  _renderNetworkMetrics() {
+    const metrics = this._enabledNetworkMetrics();
+    if (!metrics || !Object.keys(metrics).length) return "";
+    const labels = {
+      device_uplink_rx_rate: "RX",
+      device_uplink_tx_rate: "TX",
+      device_uplink_mlo_links: "MLO",
+      speedtest_download: "Download",
+      speedtest_upload: "Upload",
+      speedtest_ping: "Ping"
+    };
+    const items = [];
+    for (const [key, id] of Object.entries(metrics)) {
+      const obj = this._hass?.states?.[id];
+      const raw = String(obj?.state ?? "").trim();
+      const number = Number(raw);
+      if (!raw || !Number.isFinite(number) || number < 0) continue;
+      const unit = obj.attributes?.unit_of_measurement;
+      const value = this._hass.formatEntityState?.(obj) || (unit ? `${number} ${unit}` : String(number));
+      items.push(`<div class="detail-item">
+        <div class="detail-label">${labels[key]}</div>
+        <div class="detail-value">${this._escapeHtml(value)}</div>
+      </div>`);
+    }
+    if (!items.length) return "";
+    const title = this._ctx.type === "gateway" ? "Speedtest" : this._t("uplink");
+    return `<div class="section network-metrics">
+      <div class="detail-title">${this._escapeHtml(title)}</div>
+      <div class="network-values">${items.join("")}</div>
+    </div>`;
+  }
   _apUplinkText(uplink) {
     if (!uplink) return null;
     const deviceLabel = String(uplink.via_device_name || uplink.via_mac || "").trim();
@@ -9503,6 +9592,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       "led_color_entity",
       "reboot_entity"
     ];
+    for (const id of Object.values(this._enabledNetworkMetrics() || {})) ids.add(id);
     for (const key of directEntityKeys) {
       const entityId = this._ctx?.[key];
       if (entityId) ids.add(entityId);
@@ -12441,6 +12531,16 @@ var UnifiDeviceCard = class extends HTMLElement {
         vertical-align: 1px;
       }
 
+      .network-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+
+      .network-values .detail-item {
+        flex: 1 0 auto;
+      }
+
       .detail-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -12814,6 +12914,7 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
             </div>
           </div>
 
+          ${this._renderNetworkMetrics()}
           ${showVisualPanel ? this._renderIntegratedPortSection(this._ctx) : ""}
         </ha-card>`, headerMetrics2)) return;
       this._attachPortActionHandlers();
@@ -12954,6 +13055,7 @@ ${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
           ${panelContentHtml}
         </div>
 
+        ${this._renderNetworkMetrics()}
         ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${detail}</div>` : ""}
       </ha-card>`, headerMetrics)) return;
     this.shadowRoot.querySelectorAll(".port").forEach((btn) => btn.addEventListener("click", () => this._selectKey(btn.dataset.key)));
