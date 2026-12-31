@@ -741,10 +741,14 @@ class UnifiDeviceCard extends HTMLElement {
     return { ledEntity, ledEnabled, ringColor };
   }
 
+  _enabledNetworkMetrics() {
+    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === true) return this._ctx.network_metrics;
+    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === true) return this._ctx.network_metrics;
+    return null;
+  }
+
   _renderNetworkMetrics() {
-    if (this._ctx?.type === "access_point" && this._config?.show_uplink_metrics === false) return "";
-    if (this._ctx?.type === "gateway" && this._config?.show_speedtest === false) return "";
-    const metrics = this._ctx?.network_metrics;
+    const metrics = this._enabledNetworkMetrics();
     if (!metrics || !Object.keys(metrics).length) return "";
     const labels = {
       device_uplink_rx_rate: "RX",
@@ -1120,7 +1124,7 @@ class UnifiDeviceCard extends HTMLElement {
       "led_color_entity",
       "reboot_entity",
     ];
-    for (const id of Object.values(this._ctx?.network_metrics || {})) ids.add(id);
+    for (const id of Object.values(this._enabledNetworkMetrics() || {})) ids.add(id);
     for (const key of directEntityKeys) {
       const entityId = this._ctx?.[key];
       if (entityId) ids.add(entityId);

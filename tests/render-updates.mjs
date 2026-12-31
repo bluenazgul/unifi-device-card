@@ -1153,7 +1153,7 @@ test("port tooltips follow external trackers when hass wrappers share a live sta
 
 test("AP uplink readings appear independently and disappear when unavailable", async () => {
   for (const compact of [false, true]) {
-    const { card } = await fixture("U7PRO", { ap_compact_view: compact }, false, [
+    const { card } = await fixture("U7PRO", { ap_compact_view: compact, show_uplink_metrics: true }, false, [
       { entity_id: "sensor.down", translation_key: "device_uplink_rx_rate" },
       { entity_id: "sensor.up", unique_id: `device_uplink_tx_rate-${mac}` },
       { entity_id: "sensor.links", translation_key: "device_uplink_mlo_links" },
@@ -1179,7 +1179,7 @@ test("AP uplink readings appear independently and disappear when unavailable", a
 });
 
 test("gateway speedtest only shows enabled results for this device", async () => {
-  const { card, calls } = await fixture("UDMPRO", { dynamic_port_details: true }, false, [
+  const { card, calls } = await fixture("UDMPRO", { dynamic_port_details: true, show_speedtest: true }, false, [
     { entity_id: "sensor.down", translation_key: "speedtest_download" },
     { entity_id: "sensor.up", translation_key: "speedtest_upload", disabled_by: "user" },
     { entity_id: "sensor.ping", translation_key: "speedtest_ping" },
@@ -1215,17 +1215,20 @@ test("network metric visibility follows the device-specific editor checkbox", as
     assert.equal(controls.length, option ? 1 : 0);
     if (!option) continue;
     assert.equal(controls[0].id, option);
-    assert.ok(controls[0].hasAttribute("checked"));
-    assert.ok(card.shadowRoot.querySelector(".network-metrics"));
+    const order = Array.from(editor.shadowRoot.querySelectorAll("input"), (input) => input.id);
+    assert.ok(order.indexOf("show_telemetry") < order.indexOf(option));
+    assert.ok(order.indexOf(option) < order.indexOf("confirm_restart_actions"));
+    assert.equal(controls[0].hasAttribute("checked"), false);
+    assert.equal(card.shadowRoot.querySelector(".network-metrics"), null);
     editor._dispatchConfig = (config) => {
       editor._config = config;
       card.setConfig(config);
     };
-    for (const checked of [false, true]) {
+    for (const checked of [true, false]) {
       const input = editor.shadowRoot.getElementById(option);
       input.checked = checked;
       input.dispatchEvent(new window.Event("change"));
-      assert.equal(editor._config[option], checked ? undefined : false);
+      assert.equal(editor._config[option], checked ? true : undefined);
       assert.equal(editor._config.name, "Office");
       assert.equal(!!card.shadowRoot.querySelector(".network-metrics"), checked);
       editor._render();
