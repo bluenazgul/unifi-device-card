@@ -149,7 +149,7 @@ When the editor saves a non-`auto` `wan_port` or `wan2_port` value, it enables a
 
 ### Larger text for wall displays
 
-Open **Customize appearance** in the visual editor. Drag the font size slider and release it to preview the new size. Choose **Apply changes** to keep your font, color and opacity settings or **Back to editor** to discard the preview. For example, add these settings to an existing card:
+Open **Customize appearance** in the visual editor. Drag the font size slider and release it to preview the new size. **Reset font size (100%)** restores only the text size. Choose **Apply changes** to keep your font, color and opacity settings or **Back to editor** to discard the preview. For example, add these settings to an existing card:
 
 ```yaml
 font_scale: 150

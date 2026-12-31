@@ -1306,3 +1306,29 @@ test("appearance preview combines fonts, opacity and colors and Back restores th
     else for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
   }
 });
+
+test("font reset previews 100%, supports Back and preserves other appearance settings", () => {
+  const editor = new Editor();
+  const original = {
+    device_id: "office", font_scale: 155, use_theme_font: true,
+    background_opacity: 65, background_color: "#123456",
+  };
+  editor._config = original;
+  editor._hass = { language: "de", states: {} };
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    assert.equal(field("font_scale").value, "155");
+    field("reset_font_scale").click();
+    assert.equal(field("font_scale").value, "100");
+    assert.equal(editor.shadowRoot.querySelector('output[for="font_scale"]').textContent, "100%");
+    assert.equal(editor._config.font_scale, undefined);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.equal(editor._config.font_scale, apply ? undefined : 155);
+    for (const key of ["use_theme_font", "background_opacity", "background_color"]) {
+      assert.equal(editor._config[key], original[key]);
+    }
+  }
+});

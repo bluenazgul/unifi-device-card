@@ -1847,6 +1847,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
           <div class="field">
             <label for="font_scale">${escapeHtml(this._t("editor_font_scale"))} · <output for="font_scale">${fontScale}%</output></label>
             <input id="font_scale" type="range" min="80" max="200" step="5" value="${fontScale}">
+            <button type="button" class="nav-btn secondary" id="reset_font_scale">${escapeHtml(this._t("editor_reset_font_scale"))} (100%)</button>
             <label class="checkbox-row">
               <input id="use_theme_font" type="checkbox" ${this._draftThemeFont ? "checked" : ""}>
               <span>${escapeHtml(this._t("editor_use_theme_font"))}</span>
@@ -1988,6 +1989,11 @@ class UnifiDeviceCardEditor extends HTMLElement {
     fontSlider?.addEventListener("change", () => {
       this._draftFontScale = normalizeFontScale(fontSlider.value);
       this._emitDraftPreviewConfig();
+    });
+    this.shadowRoot.getElementById("reset_font_scale")?.addEventListener("click", () => {
+      this._draftFontScale = 100;
+      this._emitDraftPreviewConfig();
+      this._render();
     });
     this.shadowRoot.getElementById("use_theme_font")
       ?.addEventListener("change", (ev) => {
