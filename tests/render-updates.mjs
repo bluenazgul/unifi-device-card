@@ -1250,6 +1250,8 @@ test("font controls preserve network settings and remove default values on reset
   };
   editor._render();
   const field = (id) => editor.shadowRoot.getElementById(id);
+  field("open_color_editor").click();
+  assert.ok(field("font_scale").closest(".color-step:not(.hidden)"));
   assert.equal(field("font_scale").value, "100");
   assert.ok(!field("use_theme_font").hasAttribute("checked"));
   for (const scale of [150, 100]) {
@@ -1261,12 +1263,14 @@ test("font controls preserve network settings and remove default values on reset
     const toggle = field("use_theme_font");
     toggle.checked = scale !== 100;
     toggle.dispatchEvent(new window.Event("change"));
+    field("apply_color_editor").click();
     assert.equal(editor._config.font_scale, scale === 100 ? undefined : scale);
     assert.equal(editor._config.use_theme_font, scale === 100 ? undefined : true);
     assert.equal(editor._config.show_speedtest, true);
     const css = card.shadowRoot.querySelector("style").textContent;
     assert.ok(css.includes(`--udc-font-scale: ${scale / 100};`));
     assert.equal(css.includes("--ha-font-family-body"), scale !== 100);
+    field("open_color_editor").click();
   }
 });
 
@@ -1275,5 +1279,30 @@ test("font scale is bounded and rounded for manual YAML settings", async () => {
   for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
     card.setConfig({ device_id: "device", font_scale: value });
     assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+  }
+});
+
+test("appearance preview combines fonts, opacity and colors and Back restores the original", () => {
+  const editor = new Editor();
+  const original = { device_id: "office", font_scale: 120, background_opacity: 80 };
+  editor._hass = { language: "de", states: {} };
+  editor._config = original;
+  editor._dispatchConfig = (config) => { editor._config = config; };
+  editor._render();
+  const field = (id) => editor.shadowRoot.getElementById(id);
+  assert.equal(field("open_color_editor").textContent, "Darstellung anpassen");
+  for (const apply of [false, true]) {
+    field("open_color_editor").click();
+    for (const [id, value] of [["font_scale", "160"], ["background_opacity", "45"]]) {
+      field(id).value = value;
+      field(id).dispatchEvent(new window.Event("change"));
+    }
+    editor._setDraftColor("background_color", "#123456");
+    const draft = { ...original, font_scale: 160, background_opacity: 45, background_color: "#123456" };
+    for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
+    field(apply ? "apply_color_editor" : "back_from_color_editor").click();
+    assert.ok(field("font_scale").closest(".color-step.hidden"));
+    if (!apply) assert.deepEqual(editor._config, original);
+    else for (const [key, value] of Object.entries(draft)) assert.equal(editor._config[key], value);
   }
 });
