@@ -818,7 +818,7 @@ class UnifiDeviceCard extends HTMLElement {
       try {
         const formatted = String(formatter(obj) ?? "").trim();
         if (formatted) return formatted;
-      } catch (err) {
+      } catch {
         // Keep older Home Assistant versions and unexpected formatter failures silent.
       }
     }

@@ -1,24 +1,29 @@
+import js from "@eslint/js";
+import globals from "globals";
+
 export default [
   {
     files: ["src/**/*.js", "tests/**/*.mjs", "scripts/**/*.mjs", "build.js"],
-    languageOptions: {
-      ecmaVersion: "latest",
-      sourceType: "module",
-    },
     rules: {
-      "no-dupe-args": "error",
-      "no-dupe-else-if": "error",
-      "no-dupe-keys": "error",
-      "no-duplicate-case": "error",
-      "no-func-assign": "error",
-      "no-import-assign": "error",
-      "no-obj-calls": "error",
-      "no-unreachable": "error",
+      ...js.configs.recommended.rules,
+      "no-duplicate-imports": "error",
       "no-unreachable-loop": "error",
-      "no-unsafe-finally": "error",
-      "no-unsafe-negation": "error",
-      "use-isnan": "error",
-      "valid-typeof": "error"
-    }
-  }
+      "no-unused-expressions": "error",
+      "no-promise-executor-return": "error",
+    },
+  },
+  {
+    files: ["src/**/*.js"],
+    languageOptions: {
+      globals: { ...globals.browser, __VERSION__: "readonly" },
+    },
+  },
+  {
+    files: ["tests/**/*.mjs", "scripts/**/*.mjs", "build.js"],
+    languageOptions: { globals: globals.nodeBuiltin },
+  },
+  {
+    files: ["tests/**/*.mjs"],
+    languageOptions: { globals: { document: "readonly", window: "readonly" } },
+  },
 ];

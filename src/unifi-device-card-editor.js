@@ -1499,7 +1499,6 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const backgroundOpacity = this._draftOpacity ?? 100;
     const colorStepOpen = this._editorStep === "colors";
     const activeColorSlot = COLOR_SLOT_BY_KEY[this._activeColorSlot] || null;
-    const activeParsedColor = parseColorWithAlpha(this._draftColors[this._activeColorSlot] || "") || null;
     const activeRawColorValue = activeColorSlot
       ? (this._draftColors[activeColorSlot.key] || activeColorSlot.fallback || "")
       : "";
@@ -1521,7 +1520,6 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const selectableSpecialPorts = Array.from(
       new Set([...collectLayoutPorts(this._deviceCtx?.layout), ...discoveredPorts])
     ).sort((a, b) => a - b);
-    const customSpecialPortOptions = selectableSpecialPorts;
     const selectedTrustedLinkSpeedPorts = normalizeSpecialPortNumbers(this._config?.trust_link_speed_ports);
     const selectedSpecialPorts = editSpecialPorts
       ? resolveSelectedSpecialPorts(this._config, this._deviceCtx?.layout)

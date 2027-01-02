@@ -196,10 +196,6 @@ function modelStartsWith(device, prefixes) {
   return prefixes.some((pfx) => candidates.some((c) => c.startsWith(pfx)));
 }
 
-function isDefinitelyAP(device) {
-  return modelStartsWith(device, AP_MODEL_PREFIXES);
-}
-
 function isVirtualControllerDevice(device) {
   const model = lower(device?.model);
   const name = lower(device?.name_by_user || device?.name);

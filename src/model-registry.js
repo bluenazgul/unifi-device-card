@@ -4,14 +4,6 @@ function range(start, end) {
   return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
-function oddRange(start, end) {
-  return range(start, end).filter((n) => n % 2 === 1);
-}
-
-function evenRange(start, end) {
-  return range(start, end).filter((n) => n % 2 === 0);
-}
-
 function normalizeModelKey(value) {
   return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
