@@ -5,6 +5,7 @@
 ### 🐛 Bug Fixes
 
 - Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
+- Keep all LAN ports visible on AC In-Wall, AC In-Wall Pro, U6 In-Wall, U6 Enterprise In-Wall and U7 In-Wall devices. Recognize `G7IW` as U7 In-Wall and distinguish it from the legacy AC model `U7IW`.
 - Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
 
 ### ✨ Hints

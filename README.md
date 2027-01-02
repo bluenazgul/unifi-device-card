@@ -334,6 +334,8 @@ Unset options use the defaults below. Model-specific settings take effect only w
 
 ### Access points and hybrid devices
 
+The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3. The In-Wall HD, U6 In-Wall and U6 Enterprise In-Wall default to LAN 1–4 and uplink 5. The card keeps all jacks visible when only some ports report data. PoE passthrough defaults to LAN 1. Matching UniFi input and output labels plus a PoE output entity can identify a different mapping. The legacy controller code `U7IW` identifies the AC In-Wall, while `U7-IW` identifies the Wi-Fi 7 model.
+
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `device_layout` | string | `combined` | Supported hybrid gateways/APs and multi-port APs: `combined`, `network`, or `ap`. The legacy `integrated_ports: false` remains an AP-only alias. |
@@ -462,7 +464,7 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | Design | Explicitly recognized models | Display behavior |
 |---|---|---|
 | Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
-| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`), UAP In-Wall HD (`UAPIWHD`), U6 In-Wall (`U6IW`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
+| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`, `U7IWP`), UAP In-Wall HD (`UAPIWHD`, `UHDIW`), U6 In-Wall (`U6IW`, `UAIW6`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`, `U6ENTIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`, `G7IW`, `U7-IW`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
 | Mesh column | FlexHD, U6 Mesh, U7 Mesh | Identical tall, rounded scalable enclosure for all three models, with the LED ring around the top cap |
 | Antenna mesh | UAP-Outdoor5 | Scalable narrow enclosure with external antennas |
 | AC Mesh | UAP AC Mesh | Scalable slim capsule enclosure with two long angled antennas |

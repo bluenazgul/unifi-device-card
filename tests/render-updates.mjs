@@ -1333,22 +1333,33 @@ test("font reset previews 100%, supports Back and preserves other appearance set
   }
 });
 
-test("#353 UHDIW keeps LAN 1–4 when only ports 1 and 5 report data", async () => {
-  const { card } = await fixture("UHDIW", { ap_compact_view: true, dynamic_port_details: true }, false, [], [1, 5]);
-  update(card, { "sensor.port_1_link_speed": state(100, { unit_of_measurement: "Mbit/s" }), "sensor.port_5_link_speed": state(1000, { unit_of_measurement: "Mbit/s" }) });
-  const buttons = [...card.shadowRoot.querySelectorAll(".integrated-port-section .port")];
-  const keys = ["uplink", "port-1", "port-2", "port-3", "port-4"];
-  assert.deepEqual(buttons.map((button) => button.dataset.key), keys);
-  assert.ok(buttons[0].querySelector(".speed-1000"));
-  const editor = new Editor();
-  editor._hass = card._hass;
-  editor._config = card._config;
-  editor._deviceCtx = card._ctx;
-  editor._render();
-  const options = [...editor.shadowRoot.querySelectorAll("#default_uplink_port option")].slice(2);
-  assert.deepEqual(options.map((option) => option.value), keys);
-  assert.match(options[0].textContent, /Port 5/);
-});
+for (const [model, uplink] of [
+  ["UHDIW", 5], ["UAIW6", 5], ["U6IW", 5], ["U6ENTIW", 5],
+  ["U7IW", 3], ["UAP-AC-IW", 3], ["U7IWP", 3], ["UAPA6A5", 3], ["G7IW", 3], ["U7-IW", 3],
+]) {
+  test(`#353 ${model} keeps all LAN ports with only LAN 1 and uplink data`, async () => {
+    const { card } = await fixture(model, { ap_compact_view: true, dynamic_port_details: true }, false, [], [1, uplink]);
+    update(card, { "sensor.port_1_link_speed": state(100, { unit_of_measurement: "Mbit/s" }), [`sensor.port_${uplink}_link_speed`]: state(1000, { unit_of_measurement: "Mbit/s" }) });
+    const buttons = [...card.shadowRoot.querySelectorAll(".integrated-port-section .port")];
+    const keys = ["uplink", ...Array.from({ length: uplink - 1 }, (_, i) => `port-${i + 1}`)];
+    const { numbered, specials } = card._buildSlotData(card._ctx);
+    assert.equal(specials[0].port, uplink);
+    assert.equal(specials[0].poe_power_entity, null);
+    assert.equal(numbered[0].poe_switch_entity, "switch.port_1_poe");
+    assert.deepEqual(card._ctx.layout.poePortRange, [1, 1]);
+    assert.deepEqual(buttons.map((button) => button.dataset.key), keys);
+    assert.ok(buttons[0].querySelector(".speed-1000"));
+    const editor = new Editor();
+    editor._hass = card._hass;
+    editor._config = { ...card._config, default_uplink_port: `port-${uplink}` };
+    editor._deviceCtx = card._ctx;
+    editor._render();
+    const options = [...editor.shadowRoot.querySelectorAll("#default_uplink_port option")].slice(2);
+    assert.deepEqual(options.map((option) => option.value), keys);
+    assert.ok(options[0].textContent.includes(`Port ${uplink}`));
+    assert.ok(options[0].hasAttribute("selected"));
+  });
+}
 
 test("#353 manual speed sensors cannot add PoE output to UHDIW LAN 2–4 or the uplink", async () => {
   const ports = [1, 2, 3, 4, 5];

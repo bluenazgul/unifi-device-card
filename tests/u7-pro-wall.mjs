@@ -91,9 +91,10 @@ for (const { label, identity, modelKey, displayModel, frontStyle, integratedPort
     assert.equal(layout.theme, "white");
     assert.equal(layout.supportsIntegratedPorts, integratedPorts ? true : undefined);
     assert.equal(layout.supportsApPortPanel, undefined);
-    assert.equal(layout.portCount, 0);
-    assert.deepEqual(layout.rows, []);
-    assert.deepEqual(layout.specialSlots, []);
+    const count = { U7IW: 3, UAPA6A5: 3, U6IW: 5 }[modelKey] ?? 0;
+    assert.equal(layout.portCount, count);
+    assert.deepEqual(layout.rows, count ? [Array.from({ length: count - 1 }, (_, i) => i + 1)] : []);
+    assert.deepEqual(layout.specialSlots.map((slot) => slot.port), count ? [count] : []);
   });
 
   for (const compact of [false, true]) {

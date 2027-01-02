@@ -1486,7 +1486,10 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const showBackPanel = this._config?.show_back_panel !== false;
     const dynamicPortDetails = this._config?.dynamic_port_details === true;
     const dynamicOutletDetails = isDynamicOutletDetailsEnabled(this._config);
-    const defaultUplinkPort = this._config?.default_uplink_port || "";
+    const savedPort = this._config?.default_uplink_port || "";
+    const defaultUplinkPort = isApDevice && this._deviceCtx?.layout?.specialSlots?.some(
+      (slot) => slot.key === "uplink" && savedPort === `port-${slot.port}`
+    ) ? "uplink" : savedPort;
     const portLedBlink = this._config?.port_led_blink === true;
     const portLedBlinkRj45 = this._config?.port_led_blink_rj45 !== false;
     const portLedBlinkSfp = this._config?.port_led_blink_sfp !== false;
