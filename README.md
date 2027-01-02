@@ -653,9 +653,13 @@ The build writes the distribution bundle to `dist/unifi-device-card.js`. Its dev
 
 Explicitly select `develop` as the base for working pull requests. The repository's stable default branch is used for releases; promotion pull requests from `develop` to `main` are a separate release step. CI runs the full test suite, bundle build, ESLint, HACS validation, and CodeQL. Stable and development release workflows also run tests and lint before creating their bundle and tag.
 
-In **Create Dev Release**, select `develop` under **Use workflow from** to run the current development workflow. Enter `1.0.5` (or `v1.0.5`) to prepare `v1.0.5-dev` from `develop`. For another preview, use a new version such as `1.0.5b2`, which creates `v1.0.5b2-dev` and reads the `v1.0.5` changelog section. Dev releases require that section to exist. Merge fixes into `develop` before starting the workflow; it always builds that branch, including when dispatched from another workflow ref.
+To create a preview in **Create Dev Release**, open **Run workflow**.
 
-The dev workflow rebuilds and checks the bundle version before publishing. Its release notes and workflow summary include the exact source commit and the bundle's SHA-256 checksum. Download `unifi-device-card.js` from the release's assets to test that build; existing tags are never overwritten.
+1. Select `develop` under **Use workflow from** to use the latest development workflow.
+2. Enter a version such as `1.0.5` or `1.0.5b2`. These create `v1.0.5-dev` and `v1.0.5b2-dev` respectively. Each tag must be unique.
+3. Leave **Source branch** at `develop` or enter the exact name of a trusted branch in this repository, such as `fix/353-uhdiw-ports`. The workflow runs that branch's code with write access. It rejects `main`, tags and commit IDs.
+
+The workflow reads the base changelog section (here `v1.0.5`) from the source branch and stops if it is missing. It rebuilds and verifies the bundle, commits any bundle changes to that branch and tags the resulting commit. The release notes and workflow summary include the source branch, original source commit and bundle SHA-256 checksum. Download `unifi-device-card.js` from the release assets to test the build.
 
 The **Create Release** workflow uses the repository's stable default branch, accepts `1.0.0` or `v1.0.0`, and reads that version's changelog section.
 

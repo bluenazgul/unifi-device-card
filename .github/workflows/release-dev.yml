@@ -7,34 +7,46 @@ on:
         description: "Version, e.g. 1.0.5 or 1.0.5b2 (adds -dev; uses v1.0.5 changelog)"
         required: true
         type: string
+      source_branch:
+        description: "Source branch to build and update (e.g. develop or fix/353-uhdiw-ports, excluding main)"
+        required: false
+        default: develop
+        type: string
 
 permissions:
   contents: write
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-  RELEASE_BRANCH: develop
+  RELEASE_BRANCH: ${{ inputs.source_branch || 'develop' }}
 
 jobs:
   create-dev-release:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout develop branch
+      - name: Checkout workflow revision and fetch all branches
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ env.RELEASE_BRANCH }}
 
-      - name: Verify branch exists and is checked out
+      - name: Select source branch and keep release tools from the workflow revision
         id: source
         run: |
-          CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-          if [ "$CURRENT_BRANCH" != "${RELEASE_BRANCH}" ]; then
-            echo "Expected branch '${RELEASE_BRANCH}', got '${CURRENT_BRANCH}'"
+          if [[ "$RELEASE_BRANCH" == main || "$RELEASE_BRANCH" == HEAD || "$RELEASE_BRANCH" == refs/* ]] ||
+             ! git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null; then
+            echo "::error::Provide a branch name other than main, without refs/heads/."
             exit 1
           fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if ! sha=$(git show-ref --verify --hash "refs/remotes/origin/$RELEASE_BRANCH"); then
+            echo "::error::Source branch not found in this repository."
+            exit 1
+          fi
+
+          # Older source branches can still have release scripts hard-coded to develop.
+          cp scripts/dev-release.mjs scripts/release-notes.mjs "$RUNNER_TEMP/"
+          git switch --detach "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -54,7 +66,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          node scripts/dev-release.mjs prepare "$INPUT_VERSION" "$RUNNER_TEMP/release_notes.md"
+          node "$RUNNER_TEMP/dev-release.mjs" prepare "$INPUT_VERSION" "$RUNNER_TEMP/release_notes.md"
 
       - name: Check if tag already exists
         run: |
@@ -73,7 +85,7 @@ jobs:
         run: |
           rm -f dist/unifi-device-card.js
           npm run build
-          node scripts/dev-release.mjs describe "$NOTES_FILE"
+          node "$RUNNER_TEMP/dev-release.mjs" describe "$NOTES_FILE"
         env:
           VERSION: ${{ env.VERSION }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
@@ -87,13 +99,12 @@ jobs:
 
           git add dist/unifi-device-card.js
           git diff --cached --quiet || git commit -m "release: prepare ${{ env.VERSION }} [skip ci]"
-          git push origin "${RELEASE_BRANCH}"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Create Git tag on develop
+      - name: Push the selected branch and dev tag together
         run: |
-          git tag -a "${{ env.VERSION }}" "${{ steps.bundle_commit.outputs.sha }}" -m "${{ env.VERSION }}"
-          git push origin "${{ env.VERSION }}"
+          git tag -a "$VERSION" -m "$VERSION"
+          git push --atomic origin "HEAD:refs/heads/$RELEASE_BRANCH" "refs/tags/$VERSION"
 
       - name: Create GitHub pre-release
         uses: softprops/action-gh-release@v3
