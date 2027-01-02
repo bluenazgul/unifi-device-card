@@ -1278,7 +1278,7 @@ test("font scale is bounded and rounded for manual YAML settings", async () => {
   const { card } = await fixture();
   for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
     card.setConfig({ device_id: "device", font_scale: value });
-    assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+    assert.ok(card.shadowRoot.querySelector("style").textContent.includes(`--udc-font-scale: ${expected};`));
   }
 });
 
@@ -1528,4 +1528,19 @@ test("port diagnostics run only when requested and report current traffic", asyn
   assert.equal(summary.ports_with_traffic, 1);
   assert.deepEqual(summary.top_traffic, [{ port: 2, rx: 12, tx: 0 }]);
   assert.ok(log.mock.calls.some((call) => call.arguments[1] === "port snapshot"));
+});
+
+test("changing card styles restores legacy LED timing and default fonts independently", async () => {
+  const { card } = await fixture("USW48P");
+  const styles = () => card.shadowRoot.querySelector("style").textContent;
+  const initial = styles();
+  card.setConfig({ device_id: "device", use_theme_font: true, port_led_blink_speed: 0.6, port_led_blink_speed_sfp: 0.2 });
+  assert.match(styles(), /--ha-font-family-body/);
+  assert.match(styles(), /udc-port-link-blink 0\.6s/);
+  assert.match(styles(), /udc-port-link-blink 0\.2s/);
+  card.setConfig({ device_id: "device", port_led_blink_speed: 0.6 });
+  assert.doesNotMatch(styles(), /--ha-font-family-body/);
+  assert.equal(styles().match(/udc-port-link-blink 0\.6s/g).length, 2);
+  card.setConfig({ device_id: "device" });
+  assert.equal(styles(), initial);
 });
