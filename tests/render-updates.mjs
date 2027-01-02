@@ -1349,3 +1349,17 @@ test("#353 UHDIW keeps LAN 1–4 when only ports 1 and 5 report data", async () 
   assert.deepEqual(options.map((option) => option.value), keys);
   assert.match(options[0].textContent, /Port 5/);
 });
+
+test("#353 manual speed sensors cannot add PoE output to UHDIW LAN 2–4 or the uplink", async () => {
+  const ports = [1, 2, 3, 4, 5];
+  const config = Object.fromEntries(ports.map((n) => [`port_${n}`, `sensor.port_${n}_link_speed`]));
+  const { card } = await fixture("UHDIW", config, false, [], ports);
+  update(card, Object.fromEntries(ports.map((n) => [`switch.port_${n}_poe`, state("on")])));
+  const { numbered, specials } = card._buildSlotData(card._ctx);
+  for (const slot of [...numbered, ...specials]) {
+    assert.equal(slot.speed_entity, `sensor.port_${slot.port}_link_speed`);
+    assert.equal(slot.poe_switch_entity, slot.port === 1 ? "switch.port_1_poe" : null);
+    assert.equal(slot.poe_power_entity, slot.port === 1 ? "sensor.port_1_poe_power" : null);
+    assert.equal(slot.power_cycle_entity, slot.port === 1 ? "button.port_1_power_cycle" : null);
+  }
+});

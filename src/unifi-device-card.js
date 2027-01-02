@@ -1,4 +1,5 @@
 import {
+  allowsPoeOutput,
   applyLagGroups,
   applyPortNames,
   applyGatewayPortOverrides,
@@ -1085,7 +1086,7 @@ class UnifiDeviceCard extends HTMLElement {
       discovered
     );
 
-    this._applyManualPortSensorOverrides(numberedRaw, specialsRaw);
+    this._applyManualPortSensorOverrides(numberedRaw, specialsRaw, ctx?.layout);
 
     if (ctx?.type === "gateway") {
       return applyLagGroups(applyPortNames(applyGatewayPortOverrides(
@@ -1211,7 +1212,7 @@ class UnifiDeviceCard extends HTMLElement {
     return out;
   }
 
-  _applyManualPortSensorOverrides(numbered, specials) {
+  _applyManualPortSensorOverrides(numbered, specials, layout) {
     const overrides = this._manualPortSpeedOverrides();
     if (!overrides.size) return;
 
@@ -1243,6 +1244,8 @@ class UnifiDeviceCard extends HTMLElement {
         if (!slot.raw_entities.includes(derivedTx)) slot.raw_entities.push(derivedTx);
       }
 
+      // A manual speed mapping must not restore PoE on input-only or data ports.
+      if (!allowsPoeOutput(layout, port)) continue;
       const derivedPoePower = this._deriveTelemetrySibling(entityId, "poe_power");
       if (derivedPoePower) {
         slot.poe_power_entity = derivedPoePower;

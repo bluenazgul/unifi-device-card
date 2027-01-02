@@ -1922,6 +1922,10 @@ function portHasPoe(portNumber, layout) {
   return portNumber >= r[0] && portNumber <= r[1];
 }
 
+export function allowsPoeOutput(layout, portNumber) {
+  return !hasKnownPoeRange(layout) || portHasPoe(portNumber, layout);
+}
+
 function stripPoeEntities(port) {
   return {
     ...port,
@@ -1952,13 +1956,11 @@ export function mergePortsWithLayout(layout, discoveredPorts) {
   );
 
   const merged = [];
-  const hasDeclaredPoeRange = hasKnownPoeRange(layout);
 
   for (const portNumber of layoutPorts) {
     if (specialPortNumbers.has(portNumber)) continue;
 
     const discovered = byPort.get(portNumber);
-    const hasPoe = portHasPoe(portNumber, layout);
 
     const port = discovered || {
       key: `port-${portNumber}`,
@@ -1977,7 +1979,7 @@ export function mergePortsWithLayout(layout, discoveredPorts) {
       port_label: null,
     };
 
-    merged.push(hasDeclaredPoeRange && !hasPoe ? stripPoeEntities(port) : port);
+    merged.push(allowsPoeOutput(layout, portNumber) ? port : stripPoeEntities(port));
   }
 
   for (const port of discoveredPorts) {
@@ -2000,9 +2002,7 @@ export function mergeSpecialsWithLayout(layout, discoveredSpecials, discoveredPo
   const layoutSpecials = layout?.specialSlots || [];
 
   const applyPoeCapabilities = (slot, port) =>
-    hasKnownPoeRange(layout) && !portHasPoe(slot.port ?? port.port, layout)
-      ? stripPoeEntities(port)
-      : port;
+    allowsPoeOutput(layout, slot.port ?? port.port) ? port : stripPoeEntities(port);
 
   const merged = layoutSpecials.map((slot) => {
     const discoveryPort = slot.apiPort ?? slot.port;
