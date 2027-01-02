@@ -254,9 +254,6 @@ export const MODEL_REGISTRY = {
   U7PRO: apModel("U7 Pro"),
   U7PROMAX: apModel("U7 Pro Max"),
   U7PROWALL: apModel("U7 Pro Wall", { frontStyle: "ap-in-wall" }),
-  U7IW: inWallModel("UAP AC In-Wall", 3),
-  U7LR: apModel("UAP AC LR"),
-  U7MSH: apModel("UAP AC Mesh", { frontStyle: "ap-ac-mesh" }),
   G7LR: apModel("U7 LR"),
   UAPA6A5: inWallModel("U7 In-Wall", 3),
   U7MESH: apModel("U7 Mesh", { frontStyle: "ap-mesh-column" }),
@@ -264,14 +261,12 @@ export const MODEL_REGISTRY = {
   U7INDUSTRIAL: apModel("U7 Industrial", { frontStyle: "ap-outdoor-panel" }),
   U7LITE: apModel("U7 Lite"),
   U7OUTDOOR: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
-  UKPW: apModel("U7 Outdoor", { frontStyle: "ap-u7-outdoor" }),
   U7PROXG: apModel("U7 Pro XG"),
   U7PROXGS: apModel("U7 Pro XGS", { supportsApPortPanel: true, apUplinkPort: 1 }),
   U7PROXGWALL: apModel("U7 Pro XG Wall", { frontStyle: "ap-in-wall" }),
   U7PROOUTDOOR: apModel("U7 Pro Outdoor", { frontStyle: "ap-u7-outdoor" }),
   U6MESHPRO: apModel("U6 Mesh Pro", { frontStyle: "ap-mesh-pro" }),
   E7: apModel("E7", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
-  U7ENTERPRISE: apModel("U7 Enterprise", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7CAMPUS: apModel("E7 Campus", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7CAMPUSINDOOR: apModel("E7 Campus Indoor", { frontStyle: "ap-e7", apEdgeGlow: true, supportsApPortPanel: true, apUplinkPort: 1 }),
   E7AUDIENCE: apModel("E7 Audience", { frontStyle: "ap-e7-audience", apEdgeGlow: true }),
@@ -279,6 +274,7 @@ export const MODEL_REGISTRY = {
   UKULTRA: apModel("UK Ultra", { frontStyle: "ap-outdoor-panel" }),
   UBB: apModel("UBB", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
   UBBXG: apModel("UBB XG", { frontStyle: "ap-building-bridge", apEdgeGlow: true }),
+  UMBBE631: apModel("U5G Max Outdoor", { frontStyle: "ap-outdoor-panel" }),
   UMBBE634: apModel("UniFi 5G Backup", { frontStyle: "ap-5g-backup" }),
   UAIRWIRE: apModel("U-AirWire", { frontStyle: "ap-bridge" }),
   UDB: apModel("Device Bridge", { frontStyle: "ap-device-bridge", supportsIntegratedPorts: true }),
@@ -292,11 +288,6 @@ export const MODEL_REGISTRY = {
   // ══════════════════════════════════════════════════════════════════════════
 
   // US 8 12W  — 8× 1G RJ45, PoE-Passthrough 12W (Port 8)
-  USC8: {
-    kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
-    portCount: 8, displayModel: "USC 8", theme: "silver",
-    specialSlots: [],
-  },
   US8: {
     kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
     portCount: 8, displayModel: "US 8", theme: "silver",
@@ -306,7 +297,7 @@ export const MODEL_REGISTRY = {
   // US 8 60W  — 8× 1G RJ45, PoE on ports 5-8
   US8P60: {
     kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
-    portCount: 8, displayModel: "US 8", theme: "silver",
+    portCount: 8, displayModel: "US 8 60W", theme: "silver",
     poePortRange: [5, 8],
     specialSlots: [],
   },
@@ -399,21 +390,9 @@ export const MODEL_REGISTRY = {
     poePortRange: [1, 4],
     specialSlots: [],
   },
-  USL8LPB: {
-    kind: "switch", frontStyle: "single-row", rows: [range(1, 8)],
-    portCount: 8, displayModel: "USW Lite 8 PoE", theme: "white",
-    poePortRange: [1, 4],
-    specialSlots: [],
-  },
 
   // USW Lite 16 PoE  — 16× 1G RJ45, Ports 1-8 PoE+
   USL16LP: {
-    kind: "switch", frontStyle: "dual-row", rows: [range(1, 8), range(9, 16)],
-    portCount: 16, displayModel: "USW Lite 16 PoE", theme: "white",
-    poePortRange: [1, 8],
-    specialSlots: [],
-  },
-  USL16LPB: {
     kind: "switch", frontStyle: "dual-row", rows: [range(1, 8), range(9, 16)],
     portCount: 16, displayModel: "USW Lite 16 PoE", theme: "white",
     poePortRange: [1, 8],
@@ -454,17 +433,6 @@ export const MODEL_REGISTRY = {
     ],
   },
 
-  USW24P: {
-    kind: "switch", frontStyle: "eight-grid",
-    rows: [range(1, 8), range(9, 16), range(17, 24)],
-    portCount: 26, displayModel: "USW 24 PoE", theme: "silver",
-    poePortRange: [1, 16],
-    specialSlots: [
-      { key: "sfp_1", label: "SFP 1", port: 25 },
-      { key: "sfp_2", label: "SFP 2", port: 26 },
-    ],
-  },
-
   // USW 48 Gen2  — 48× 1G RJ45, 4× SFP
   USL48: {
     kind: "switch", frontStyle: "quad-row",
@@ -480,19 +448,6 @@ export const MODEL_REGISTRY = {
 
   // USW 48 PoE Gen2  — 48× 1G RJ45, Ports 1-32 PoE+, 4× SFP
   USL48P: {
-    kind: "switch", frontStyle: "quad-row",
-    rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
-    portCount: 52, displayModel: "USW 48 PoE", theme: "silver",
-    poePortRange: [1, 32],
-    specialSlots: [
-      { key: "sfp_1", label: "SFP 1", port: 49 },
-      { key: "sfp_2", label: "SFP 2", port: 50 },
-      { key: "sfp_3", label: "SFP 3", port: 51 },
-      { key: "sfp_4", label: "SFP 4", port: 52 },
-    ],
-  },
-
-  USW48P: {
     kind: "switch", frontStyle: "quad-row",
     rows: [range(1, 12), range(13, 24), range(25, 36), range(37, 48)],
     portCount: 52, displayModel: "USW 48 PoE", theme: "silver",
@@ -734,6 +689,7 @@ export const MODEL_REGISTRY = {
     specialSlots: [],
   },
   USWINDUSTRIALED: {
+    previewLabel: "USW Industrial (USWED05)",
     kind: "switch", frontStyle: "single-row", rows: [range(1, 10)],
     portCount: 10, displayModel: "USW Industrial", theme: "silver",
     poePortRange: [1, 10],
@@ -1022,11 +978,6 @@ export const MODEL_REGISTRY = {
     portCount: 5, displayModel: "Cloud Gateway Ultra", theme: "white",
     specialSlots: [{ key: "wan", label: "WAN", port: 5 }],
   },
-  UDRULT: {
-    kind: "gateway", frontStyle: "gateway-single-row", rows: [[1, 2, 3, 4]],
-    portCount: 5, displayModel: "Cloud Gateway Ultra", theme: "white",
-    specialSlots: [{ key: "wan", label: "WAN", port: 5 }],
-  },
   UDR7: {
     kind: "gateway", frontStyle: "gateway-single-row", rows: [[1, 2, 3]],
     portCount: 5, displayModel: "Dream Router 7", theme: "white",
@@ -1211,15 +1162,36 @@ export const MODEL_REGISTRY = {
   },
 };
 
-Object.defineProperty(MODEL_REGISTRY, "UDBSWITCH", {
-  value: MODEL_REGISTRY.UDBS,
-  enumerable: false,
+// Keep saved preview IDs and direct registry lookups without duplicating picker entries.
+const LEGACY_MODEL_KEYS = Object.freeze({
+  U7IW: "UAPACIW",
+  U7LR: "UAPACLR",
+  U7MSH: "UAPACM",
+  UKPW: "U7OUTDOOR",
+  USC8: "US8",
+  USL8LPB: "USL8LP",
+  USL16LPB: "USL16LP",
+  USW24P: "USL24P",
+  USW48P: "USL48P",
+  UDRULT: "UCGULTRA",
+  U7ENTERPRISE: "U7PROMAX",
+  UDBSWITCH: "UDBS",
 });
+
+for (const [key, target] of Object.entries(LEGACY_MODEL_KEYS)) {
+  Object.defineProperty(MODEL_REGISTRY, key, { value: MODEL_REGISTRY[target], enumerable: false });
+}
+
+export function previewSelectionId(deviceId) {
+  if (!deviceId?.startsWith("fake:")) return deviceId;
+  const key = deviceId.slice(5);
+  return Object.hasOwn(LEGACY_MODEL_KEYS, key) ? `fake:${LEGACY_MODEL_KEYS[key]}` : deviceId;
+}
 
 export function getFakeDevices() {
   return Object.entries(MODEL_REGISTRY).map(([modelKey, model]) => ({
     id: `fake:${modelKey}`,
-    label: model.displayModel,
+    label: model.previewLabel ?? model.displayModel,
     model: model.displayModel,
     type: model.kind,
   }));
@@ -1284,6 +1256,80 @@ export function validateModelRegistry() {
 
 // Model codes are from the UniFi Network hardware catalogue and Ubiquiti product catalogue.
 export const MODEL_ALIASES = Object.freeze({
+  // UniFi Network hardware codes and short names can differ from the SKU.
+  U7ENT: "U7PROMAX",
+  G7LT: "U7LITE",
+  UKPRO: "U7OUTDOOR",
+  U7PO: "U7PROOUTDOOR",
+  U7POEU: "U7PROOUTDOOR",
+  U7PROIW: "U7PROWALL",
+  U7PROW: "U7PROWALL",
+  U7PROXGW: "U7PROXGWALL",
+  E7C: "E7CAMPUS",
+  E7CEU: "E7CAMPUS",
+  E7CI: "E7CAMPUSINDOOR",
+  E7A: "E7AUDIENCE",
+  E7AEU: "E7AUDIENCE",
+  E7AI: "E7AUDIENCEINDOOR",
+  UNIFIACHD: "UAPHD",
+  UNIFIACINWALL: "UAPACIW",
+  UNIFIACINWALLAPPRO: "UAPACIWPRO",
+  UNIFIACPRO: "UAPACPRO",
+  UAPV2: "UAP",
+  U7SHDV2: "UAPSHD",
+  "5GLINKOUTDOOR": "UMBBE631",
+  U5GLINKOUTDOOR: "UMBBE631",
+  U5GMAXOUTDOOR: "UMBBE631",
+  UACCMPOEAF: "UDB",
+  UACCEA03: "UDBIOT",
+  UDBSW: "UDBS",
+  UDBSECTOR: "UDBPROSECTOR",
+  UDMP: "UDMPRO",
+  UNIFIDREAMMACHINEPRO: "UDMPRO",
+  UNIFISECURITYGATEWAY: "UGW3",
+  UDR5G: "UDR5GMAX",
+  UCGA6AD: "UCGINDUSTRIAL",
+  UXMAX: "UX7",
+  UNIFISWITCHAT24250W: "US24P250",
+  UNIFISWITCH48AT500W: "US48P500",
+  UNIFISWITCH48AT750W: "US48P750",
+  UNIFISWITCH48: "US48",
+  UNIFISWITCHPOE24: "USL24P",
+  UNIFISWITCHPOE48: "USL48P",
+  UNIFIENTERPRISESWITCH48POE: "US648P",
+  UNIFIENTERPRISESWITCHXG24: "USXG24",
+  US16XG: "USXG",
+  US24XG: "USXG24",
+  USWMINI: "USMINI",
+  USWFLEXMINI: "USMINI",
+  USM25G5: "USWFLEX25G5",
+  USWFLEXMINI25G: "USWFLEX25G5",
+  SWITCHFLEXMINI25G: "USWFLEX25G5",
+  USM25G8: "USWFLEX25G8",
+  USM25G8P: "USWFLEX25G8POE",
+  USI8P: "USWINDUSTRIALED",
+  USPH24: "USWPROHD24",
+  USPH24P: "USWPROHD24POE",
+  USPXG8P: "USWPROXG8POE",
+  USPXG10P: "USWPROXG10POE",
+  USWPXG24: "USWPROXG24",
+  USWPXG24P: "USWPROXG24POE",
+  USWPXG48: "USWPROXG48",
+  USWPXG48P: "USWPROXG48POE",
+  EAS24P: "ECS24POE",
+  EAS24SP: "ECS24SPOE",
+  EAS48P: "ECS48POE",
+  EAS48SP: "ECS48SPOE",
+  ECSAGG: "ECSAGGREGATION",
+  WRS3F: "USWWAN",
+  WRS3: "USWWANRJ45",
+  UPS23: "USWDA24",
+  UPS24: "USWDA24",
+  UPS25: "USWDA25",
+  UPS26: "USWDA25",
+  UPS2U: "USWDA25",
+  UPS2UPRO: "USPDA2B",
+  UPSTOWER: "USWDA24",
   S224250: "US24P250",
   S224500: "US24P500",
   S248500: "US48P500",
@@ -1401,6 +1447,8 @@ function exactModelKey(candidate) {
 
 function exactModelId(modelId, product) {
   // UDB names the original bridge as a SKU and the Pro as a controller code.
+  // HA's UniFi integration supplies the raw controller code in model alone.
+  if ((!modelId || modelId === "UDB") && normalizeModelIdentifier(product) === "UDB") return "UDBPRO";
   if (modelId === "UDB" && ["UDBPRO", "DEVICEBRIDGEPRO"].includes(normalizeModelIdentifier(product))) {
     return "UDBPRO";
   }
@@ -1517,7 +1565,7 @@ export function resolveModelKey(device) {
     if (candidate.includes("U7LITE"))             return "U7LITE";
     if (candidate.includes("U7ULTRA"))            return "U7LITE";
     if (candidate.includes("U7UKU"))              return "UKULTRA";
-    if (candidate.includes("U7ENT"))              return "U7ENTERPRISE";
+    if (candidate.includes("U7ENT"))              return "U7PROMAX";
     if (candidate.includes("U7PROXGWALL"))        return "U7PROXGWALL";
     if (candidate.includes("U7PIW"))              return "U7PROWALL";
     if (candidate.includes("U7PROWALL"))          return "U7PROWALL";
@@ -1720,15 +1768,14 @@ export function resolveModelKey(device) {
 
     if (candidate.includes("USMINI"))             return "USMINI";
     if (candidate === "USMINI2")                  return "USMINI";
+    if (candidate.includes("FLEXMINI25G"))        return "USWFLEX25G5";
     if (candidate.includes("FLEXMINI"))           return "USMINI";
-    if (candidate.includes("USWFLEXMINI"))        return "USMINI";
     if (candidate === "USWFLEX25G5")              return "USWFLEX25G5";
     if (candidate.includes("USWFLEX25G5"))        return "USWFLEX25G5";
     if (candidate.includes("USWED37"))            return "USWFLEX25G8POE";
     if (candidate.includes("USWED36"))            return "USWFLEX25G8";
     if (candidate.includes("USWED35"))            return "USWFLEX25G5";
     if (candidate.includes("FLEX25G5"))           return "USWFLEX25G5";
-    if (candidate.includes("SWITCHFLEXMINI25G"))  return "USWFLEX25G5";
     if (candidate === "USWFLEX25G8POE")           return "USWFLEX25G8POE";
     if (candidate.includes("FLEX25G8POE"))        return "USWFLEX25G8POE";
     if (candidate === "USWFLEX25G8")              return "USWFLEX25G8";
@@ -1789,6 +1836,9 @@ export function resolveModelKey(device) {
 }
 
 export function inferPortCountFromModel(device) {
+  const registeredCount = MODEL_REGISTRY[resolveExactModelKey(device)]?.portCount;
+  if (registeredCount > 0) return registeredCount;
+
   const text = normalizeModelKey(
     [device?.model, device?.name, device?.name_by_user].filter(Boolean).join(" ")
   );
@@ -1907,9 +1957,6 @@ function resolveInWallPorts(layout, ports) {
 
 export function getDeviceLayout(device, discoveredPorts = []) {
   const modelKey = resolveModelKey(device);
-  const inferredPortCount =
-    inferPortCountFromModel(device) ||
-    (discoveredPorts.length > 0 ? Math.max(...discoveredPorts.map((p) => p.port)) : 0);
   const looksSwitchLike = modelStartsWith(device, SWITCH_MODEL_PREFIXES);
   const looksGatewayLike = modelStartsWith(device, GATEWAY_MODEL_PREFIXES);
 
@@ -1920,6 +1967,9 @@ export function getDeviceLayout(device, discoveredPorts = []) {
       : layout);
   }
 
+  const inferredPortCount =
+    inferPortCountFromModel(device) ||
+    (discoveredPorts.length > 0 ? Math.max(...discoveredPorts.map((p) => p.port)) : 0);
   if (looksGatewayLike && inferredPortCount > 0) {
     const lanPortCount = Math.max(1, inferredPortCount - 1);
     return applyRj45LayoutHints({

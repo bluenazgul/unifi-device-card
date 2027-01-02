@@ -71,7 +71,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
     const model = MODEL_REGISTRY[modelKey];
     if (!model) return null;
 
-    let layout = getDeviceLayout({ model: modelKey });
+    let layout = getDeviceLayout({ model_id: modelKey, model: model.displayModel });
     const configuredPortsPerRow = Number.parseInt(cardConfig?.ports_per_row, 10);
     if (Number.isFinite(configuredPortsPerRow) && configuredPortsPerRow > 0) {
       layout = applyPortsPerRowOverride(layout, configuredPortsPerRow);

@@ -190,6 +190,7 @@ test("ambiguous controller codes use explicit product hints and preserve the leg
   assert.equal(resolveModelKey({ model_id: "UDMA67A", model: "UDMA67A (UDR7)" }), "UDR7");
   assert.equal(resolveModelKey({ model_id: "UDB", name_by_user: "Device Bridge Pro" }), "UDB");
   for (const resolve of [resolveExactModelKey, resolveModelKey]) {
+    assert.equal(resolve({ model_id: "UDB", model: "UDB" }), "UDBPRO");
     assert.equal(resolve({ model_id: "UDB", model: "Device Bridge Pro" }), "UDBPRO");
     assert.equal(resolve({ model_id: "UDB", model: "UDB-Pro" }), "UDBPRO");
     assert.equal(resolve({ model_id: "UDB", model: "Device Bridge" }), "UDB");
@@ -565,4 +566,46 @@ test("In-Wall port evidence is scoped to the device and requires both jack roles
   assert.equal(getDeviceLayout(ap, [input]).apUplinkPort, 3);
   assert.equal(getDeviceLayout(ap).apUplinkPort, 3);
   assert.deepEqual(getDeviceLayout(ap).poePortRange, [1, 1]);
+});
+
+// Controller codes from unifi.network.model and shortnames in the Ubiquiti fingerprint catalog.
+// https://github.com/Ozark-Connect/unifi-ap-compare/blob/dccdb3ec8052b0c44c0f3359e591b3c72c9bcdc1/src/data/fallback.json
+test("UniFi model-only registry records distinguish the bridge SKU from its controller code", async () => {
+  for (const [model, key] of [
+    ["UDB", "UDBPRO"], ["UACCMPOEAF", "UDB"], ["UACCEA03", "UDBIOT"],
+    ["U7ENT", "U7PROMAX"], ["U7-Pro-IW", "U7PROWALL"], ["G7LT", "U7LITE"],
+    ["E7CI", "E7CAMPUSINDOOR"], ["E7A", "E7AUDIENCE"], ["U5G Max Outdoor", "UMBBE631"],
+    ["USW Flex Mini 2.5G", "USWFLEX25G5"], ["USW Flex Mini", "USMINI"],
+    ["USM25G5", "USWFLEX25G5"], ["USM25G8P", "USWFLEX25G8POE"],
+    ["USPH24P", "USWPROHD24POE"], ["USPXG8P", "USWPROXG8POE"],
+  ]) {
+    const device = { model, manufacturer: "Ubiquiti", hw_version: "1", name_by_user: "Rack" };
+    assert.equal(resolveExactModelKey(device), key, model);
+    assert.equal(getDeviceLayout(device).modelKey, key, model);
+    const count = MODEL_REGISTRY[key].portCount;
+    if (count) assert.equal(inferPortCountFromModel(device), count, model);
+  }
+  const preview = await getDeviceContext({}, "fake:UDB", { fake_device: true });
+  assert.equal(preview.layout.displayModel, "Device Bridge");
+});
+
+test("preview labels are unique and legacy IDs still load their shared layouts", async () => {
+  const devices = getFakeDevices();
+  assert.equal(new Set(devices.map(({ label }) => label)).size, devices.length);
+  for (const [oldKey, key] of Object.entries({
+    U7IW: "UAPACIW", U7LR: "UAPACLR", U7MSH: "UAPACM", UKPW: "U7OUTDOOR",
+    USC8: "US8", USL8LPB: "USL8LP", USL16LPB: "USL16LP", USW24P: "USL24P",
+    USW48P: "USL48P", UDRULT: "UCGULTRA", U7ENTERPRISE: "U7PROMAX",
+  })) {
+    assert.equal(MODEL_REGISTRY[oldKey], MODEL_REGISTRY[key]);
+    assert.ok(!devices.some(({ id }) => id === `fake:${oldKey}`));
+    assert.ok(devices.some(({ id }) => id === `fake:${key}`));
+    const ctx = await getDeviceContext({}, `fake:${oldKey}`, { fake_device: true });
+    assert.equal(ctx.layout.displayModel, MODEL_REGISTRY[key].displayModel);
+    assert.equal(ctx.layout.portCount, MODEL_REGISTRY[key].portCount);
+  }
+  assert.equal(getDeviceLayout({ model: "US8P60" }).displayModel, "US 8 60W");
+  assert.deepEqual(getDeviceLayout({ model: "US8P60" }).poePortRange, [5, 8]);
+  assert.deepEqual(getDeviceLayout({ model: "USI8P" }).poePortRange, [1, 10]);
+  assert.deepEqual(getDeviceLayout({ model: "USC8P450" }).poePortRange, [1, 8]);
 });

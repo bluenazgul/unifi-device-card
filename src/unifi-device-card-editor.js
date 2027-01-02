@@ -1,3 +1,4 @@
+import { previewSelectionId } from "./model-registry.js";
 import {
   clampApScale,
   clampOpacity,
@@ -321,7 +322,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
   _onDeviceChange(ev) {
     const deviceId = ev.target.value || "";
     const nextDevice = this._devices.find((d) => d.id === deviceId) || null;
-    const prevDevice = this._devices.find((d) => d.id === this._config?.device_id) || null;
+    const prevDevice = this._devices.find((d) => d.id === previewSelectionId(this._config?.device_id)) || null;
     const currentName = this._config?.name || "";
     const currentMatchesPrevious = !currentName || currentName === (prevDevice?.name || "");
 
@@ -696,7 +697,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     this._rendered = true;
     const focusState = this._captureFocusState();
 
-    const deviceValue = this._config?.device_id || "";
+    const deviceValue = previewSelectionId(this._config?.device_id) || "";
     const selectedDevice = this._devices.find((d) => d.id === deviceValue) || null;
     const selectedType = this._deviceCtx?.type || selectedDevice?.type || null;
     const isApDevice = selectedType === "access_point";

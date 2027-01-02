@@ -10,10 +10,13 @@
 - Clear manual link-speed sensor mappings when switching devices in the editor.
 - Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
 - Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.
-- Identify the Device Bridge Pro consistently when Home Assistant reports the shared `UDB` controller code and the Pro model name.
+- Recognize Device Bridge Pro from the UniFi controller code `UDB`, the original Device Bridge from `UACCMPOEAF` and Device Bridge IoT from `UACCEA03`. Preserve the original `fake:UDB` preview.
+- Map `U7ENT` to U7 Pro Max and distinguish Flex Mini 2.5G from Flex Mini. Recognize additional UniFi short names for access points, switches, gateways and UPS devices.
+- Consolidate duplicate device previews while retaining saved preview IDs. Distinguish the US 8 60W and the USW Industrial hardware revisions in the editor.
 
 ### ✨ Improvements
 
+- Show the U5G Max Outdoor (`UMBBE631`) with the outdoor panel design and link status.
 - Localize port details, controls and confirmation messages in Swedish, Danish, Norwegian, Finnish, Polish and Czech.
 
 ### 🛠️ Code Refactoring

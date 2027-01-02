@@ -181,3 +181,13 @@ test("invalid size, opacity and LED speed inputs revert to defaults", async () =
     assert.equal(result[key], undefined, key);
   }
 });
+
+test("consolidated previews select one option without rewriting saved IDs on unrelated edits", async () => {
+  for (const [oldKey, key] of [["USW48P", "USL48P"], ["U7IW", "UAPACIW"], ["UDRULT", "UCGULTRA"], ["UDBSWITCH", "UDBS"]]) {
+    const { root, change } = await fixture(oldKey);
+    const selected = () => root.querySelector("#device_id option[selected]")?.value;
+    assert.equal(selected(), `fake:${key}`);
+    assert.equal(change("show_name", false).device_id, `fake:${oldKey}`);
+    assert.equal(selected(), `fake:${key}`);
+  }
+});

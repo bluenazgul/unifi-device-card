@@ -254,7 +254,7 @@ Selecting a different device in the visual editor clears manual `port_<number>` 
 
 ### Local model previews
 
-Enable **Fake Device** in the editor and select a model to preview its layout without real hardware. Preview outlet controls change local example states and never call Home Assistant services. The editor stores `fake_device: true` and the corresponding `fake:<MODEL_KEY>` device ID; turn preview mode off before selecting a real device.
+Enable **Fake Device** in the editor and select a model to preview its layout without real hardware. Preview outlet controls change local example states and never call Home Assistant services. The editor stores `fake_device: true` and the corresponding `fake:<MODEL_KEY>` device ID; turn preview mode off before selecting a real device. Equivalent hardware codes share one preview. Previously saved preview IDs still load and remain unchanged when you edit unrelated settings.
 
 ## Configuration options
 
@@ -374,16 +374,15 @@ The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3.
 | UPS Tower (`USWDA23`, `USWDA24`) | 10 outlets + 1 management RJ45 | White tower |
 | SmartPower Strip (`UP6`, `USP-Strip`) | 6 AC outlets + 1 shared USB group | Outlet overview |
 | SmartPower PDU Pro (`USPPDUP`, `USP-PDU-Pro`) | 16 AC outlets + 4 USB outlets | Outlet overview |
-| UniFi Switch Compact 8 (`USC8`) | 8 | Silver |
-| UniFi Switch 8 (`US8`) | 8 | Silver |
+| UniFi Switch 8 (`US8`, `USC8`) | 8 | Silver |
 | UniFi Switch 8 60W (`US8P60`) | 8 | Silver |
 | UniFi Switch 8 150W (`US8P150`) | 8 + 2 SFP | Silver |
 | UniFi Switch 16 PoE 150W (`US16P150`) | 16 + 2 SFP | Silver |
 | USW Flex Mini (`USMINI`) | 4 + Uplink | White |
 | USW Flex (`USF5P`) | 4 + Uplink | White |
-| USW Flex 2.5G 5 (`USWFLEX25G5`) | 4 + Uplink | White |
-| USW Flex 2.5G 8 (`USWFLEX25G8`) | 8 + Uplink + 1 SFP | White |
-| USW Flex 2.5G 8 PoE (`USWFLEX25G8POE`) | 8 + Uplink + 1 SFP | White |
+| USW Flex 2.5G 5 (`USWFLEX25G5`, `USM25G5`) | 4 + Uplink | White |
+| USW Flex 2.5G 8 (`USWFLEX25G8`, `USM25G8`) | 8 + Uplink + 1 SFP | White |
+| USW Flex 2.5G 8 PoE (`USWFLEX25G8POE`, `USM25G8P`) | 8 + Uplink + 1 SFP | White |
 | USW Lite 8 PoE (`USL8LP`, `USL8LPB`) | 8 | White |
 | USW Lite 16 PoE (`USL16LP`, `USL16LPB`) | 16 | White |
 | USW 16 PoE (`USL16P`) | 16 + 2 SFP | Silver |
@@ -413,16 +412,17 @@ The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3.
 | USW WAN / WAN RJ45 (`USWWAN`, `USWWANRJ45`) | 4 | Silver |
 | USW Mission Critical (`USWMISSIONCRITICAL`) | 9 | Silver |
 | USW Industrial (`USWINDUSTRIAL`, `USC8P450`) | 10 RJ45 (8 PoE++) | Silver |
+| USW Industrial (`USWED05`, `USI8P`) | 10 RJ45 (separate PoE layout) | Silver |
 | USW Aggregation (`USL8A`) | 8 SFP+ | Silver |
 | USW Pro Aggregation (`USAGGPRO`) | 28 SFP+ + 4 SFP28 | Silver |
 | Pro XG Aggregation (`USWF003`) | 32 SFP28 | Silver |
 | USW Ultra (`USWULTRA`) | 8 | White |
 | USW Ultra 60W (`USWULTRA60W`) | 8 | White |
 | USW Ultra 210W (`USWULTRA210W`) | 8 | White |
-| USW Pro XG 8 PoE (`USWPROXG8POE`) | 8 + 2 SFP+ | Silver |
+| USW Pro XG 8 PoE (`USWPROXG8POE`, `USPXG8P`) | 8 + 2 SFP+ | Silver |
 | USW Pro 8 PoE (`USLP8P`) | 8 + 2 SFP+ | Silver |
 | Long-Range Switch 8 PoE (`USWED99`) | 8 long-range RJ45 + GbE/SFP combo uplink | Silver |
-| USW Pro XG 10 PoE (`USWPROXG10POE`) | 10 + 2 SFP+ | Silver |
+| USW Pro XG 10 PoE (`USWPROXG10POE`, `USPXG10P`) | 10 + 2 SFP+ | Silver |
 | USW Pro XG 24 / 24 PoE (`USWPROXG24`, `USWPROXG24POE`) | 24 + 2 SFP28 | Silver |
 | USW Pro XG 48 / 48 PoE (`USWPROXG48`, `USWPROXG48POE`) | 48 + 4 SFP28 | Silver |
 | USW Pro HD 24 / 24 PoE (`USWPROHD24`, `USWPROHD24POE`) | 24 + 4 SFP+ | Silver |
@@ -465,7 +465,7 @@ The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3.
 
 | Design | Explicitly recognized models | Display behavior |
 |---|---|---|
-| Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
+| Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max (`U7ENT`, `U7PROMAX`)/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
 | Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`, `U7IWP`), UAP In-Wall HD (`UAPIWHD`, `UHDIW`), U6 In-Wall (`U6IW`, `UAIW6`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`, `U6ENTIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`, `G7IW`, `U7-IW`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
 | Mesh column | FlexHD, U6 Mesh, U7 Mesh | Identical tall, rounded scalable enclosure for all three models, with the LED ring around the top cap |
 | Antenna mesh | UAP-Outdoor5 | Scalable narrow enclosure with external antennas |
@@ -476,14 +476,15 @@ The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3.
 | Wall-plug mesh | U7 Mesh Wall (`UAPA6BF`) | Compact wall-plug enclosure with WiFi mesh status |
 | Device Bridge Pro Sector | UDB-Pro-Sector | Scalable tall rounded sector enclosure without a front LED |
 | Building Bridge | UBB, UBB XG | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
-| Device Bridge | UDB | Scalable tall enclosure with five vertical front status LEDs and an upper antenna connector |
-| Device Bridge IoT | UDB-IoT | Scalable compact enclosure with five vertical front status LEDs and a tall upper antenna |
-| Device Bridge Pro | UDB-Pro | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
+| Device Bridge | UDB (controller code `UACCMPOEAF`) | Scalable tall enclosure with five vertical front status LEDs and an upper antenna connector |
+| Device Bridge IoT | UDB-IoT (`UACCEA03`) | Scalable compact enclosure with five vertical front status LEDs and a tall upper antenna |
+| Device Bridge Pro | UDB-Pro (controller code `UDB`) | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
 | Bridge | U-AirWire, Device Bridge Switch | Scalable directional bridge enclosure |
-| E7 | E7, U7 Enterprise, E7 Campus, E7 Campus Indoor (`UAPA6BC`) | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
+| E7 | E7, E7 Campus, E7 Campus Indoor (`UAPA6BC`) | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
 | E7 Audience | E7-Audience, E7 Audience Indoor (`UAPA6AF`) | Scalable wide rounded enclosure with a lower center connection and LED edge glow; no front LED is shown |
 | WiFi BaseStation XG | UWB-XG | Scalable wide enclosure with lower antenna connections and an LED edge glow |
 | U7 Outdoor | U7 Outdoor (`U7OUTDOOR`, `UKPW`), U7 Pro Outdoor (`U7PROOUTDOOR`) | Dedicated scalable outdoor enclosure with lower status LED |
+| 5G outdoor modem | U5G Max Outdoor (`UMBBE631`) | Uses the outdoor panel design with link status |
 | 5G Backup | UniFi 5G Backup (`UMBBE634`) | Dedicated scalable HTML device and display with signal bars, uptime, CPU, and RAM |
 
 Unknown models from the `UAP*`, `U6*`, `U7*`, `E7*`, `UWB*`, `UDB*`, `UBB*`, `UMBB*`, `UK*`, and related AP families fall back to the round AP design.

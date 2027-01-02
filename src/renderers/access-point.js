@@ -95,7 +95,7 @@ export function renderAccessPoint(card, ctx) {
             <div class="section">
               <div class="detail-grid">
                 <div class="detail-item">
-                  <div class="detail-label">${card._escapeHtml(card._t("ap_status"))}</div>
+                  <div class="detail-label">${card._escapeHtml(card._t(ctx.layout?.modelKey === "UMBBE631" ? "link_status" : "ap_status"))}</div>
                   <div class="detail-value ${apStatusClass}">${card._escapeHtml(apStatus || (online ? card._t("state_connected") : card._t("state_disconnected")))}</div>
                 </div>
                 ${compactApView ? `
