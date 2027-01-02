@@ -1216,20 +1216,25 @@ class UnifiDeviceCard extends HTMLElement {
     const overrides = this._manualPortSpeedOverrides();
     if (!overrides.size) return;
 
-    const allSlots = [...(Array.isArray(numbered) ? numbered : []), ...(Array.isArray(specials) ? specials : [])];
     const overrideEntities = new Set(overrides.values());
-
-    for (const slot of allSlots) {
-      if (!slot || slot.speed_entity == null || !overrideEntities.has(slot.speed_entity)) continue;
-      slot.speed_entity = null;
+    // Merged slots may share objects and entity lists with the device context.
+    // Keep overrides local to this render, including sensors moved from another port.
+    for (const slots of [numbered, specials]) {
+      for (const [index, slot] of slots.entries()) {
+        if (overrides.has(slot.port)) {
+          slots[index] = { ...slot, raw_entities: [...(slot.raw_entities || [])] };
+        } else if (overrideEntities.has(slot.speed_entity)) {
+          slots[index] = { ...slot, speed_entity: null };
+        }
+      }
     }
 
+    const allSlots = [...numbered, ...specials];
     for (const [port, entityId] of overrides.entries()) {
-      const slot = allSlots.find((entry) => entry?.port === port);
+      const slot = allSlots.find((entry) => entry.port === port);
       if (!slot) continue;
 
       slot.speed_entity = entityId;
-      if (!Array.isArray(slot.raw_entities)) slot.raw_entities = [];
       if (!slot.raw_entities.includes(entityId)) slot.raw_entities.push(entityId);
 
       const derivedRx = this._deriveTelemetrySibling(entityId, "rx");
