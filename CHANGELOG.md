@@ -4,6 +4,7 @@
 
 ### 🐛 Bug Fixes
 
+- Refresh port tooltips when Home Assistant adds, replaces or removes client states in the same `hass.states` object.
 - Clear manual link-speed sensor mappings when switching devices in the editor.
 - Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
 - Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.

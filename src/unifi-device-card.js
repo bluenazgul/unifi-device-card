@@ -53,6 +53,15 @@ const DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 const LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 const CONTEXT_REFRESH_INTERVAL = 31000;
 const OUTLET_STATE_CONFIRMATION_TIMEOUT = 10000;
+const PARENT_MAC_KEYS = [
+  "sw_mac", "switch_mac", "uplink_mac", "uplink_device_mac", "wired_uplink_mac",
+  "switch_uplink_mac", "connected_to_mac", "parent_mac", "parent_device_mac", "network_device_mac",
+];
+const PARENT_TEXT_KEYS = [
+  "connected_to", "uplink", "uplink_source", "source", "network_device",
+  "network_path", "connection_path", "switch", "parent",
+];
+const PARENT_ATTRIBUTES = new Set([...PARENT_MAC_KEYS, ...PARENT_TEXT_KEYS]);
 const LOG_STYLES = {
   badge: "background:#00AEEF;color:#fff;padding:2px 6px;border-radius:2px;font-weight:700;",
   version: "background:#2a2a2a;color:#fff;padding:2px 6px;border-radius:2px;font-weight:700;",
@@ -62,6 +71,15 @@ const LOG_STYLES = {
   debug: "color:#8ab4f8;font-weight:700;",
   trace: "color:#caa7ff;font-weight:700;",
 };
+
+// Most HA entities have no parent information. Check their few attributes
+// before normalizing MACs or assembling the textual fallback.
+function hasParentAttributes(attrs) {
+  for (const key in attrs) {
+    if (PARENT_ATTRIBUTES.has(key)) return true;
+  }
+  return false;
+}
 
 class UnifiDeviceCard extends HTMLElement {
   static getConfigElement() {
@@ -88,7 +106,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._contextRetryAt = 0;
     this._contextRetryTimer = null;
     this._relevantStates = null;
-    this._lastStates = null;
+    this._portClientStates = null;
     this._resizeObserver = null;
     this._uptimeRefreshTimer = null;
     this._lastMeasuredWidth = 0;
@@ -978,79 +996,51 @@ class UnifiDeviceCard extends HTMLElement {
     return null;
   }
 
-  _extractParentMacFromAttributes(attrs) {
-    const keys = [
-      "sw_mac",
-      "switch_mac",
-      "uplink_mac",
-      "uplink_device_mac",
-      "wired_uplink_mac",
-      "switch_uplink_mac",
-      "connected_to_mac",
-      "parent_mac",
-      "parent_device_mac",
-      "network_device_mac",
-    ];
-    for (const key of keys) {
-      const mac = normalizeMac(attrs?.[key]);
-      if (mac) return mac;
+  _matchesParentDevice(attrs, deviceMac) {
+    for (const macKey of PARENT_MAC_KEYS) {
+      if (!attrs[macKey]) continue;
+      const mac = normalizeMac(attrs[macKey]);
+      if (mac) return mac === deviceMac;
     }
-    return null;
-  }
-
-  _extractParentText(attrs) {
-    const textKeys = [
-      "connected_to",
-      "uplink",
-      "uplink_source",
-      "source",
-      "network_device",
-      "network_path",
-      "connection_path",
-      "switch",
-      "parent",
-    ];
-    return textKeys
-      .map((key) => String(attrs?.[key] ?? "").trim())
+    const text = PARENT_TEXT_KEYS
+      .map((field) => String(attrs[field] ?? "").trim())
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
+    return [this._ctx?.name, this._ctx?.model].some((value) => {
+      const name = String(value || "").trim().toLowerCase();
+      return name && text.includes(name);
+    });
   }
 
-  _matchesParentDevice(attrs, deviceMac) {
-    const parentMac = this._extractParentMacFromAttributes(attrs);
-    if (parentMac) return parentMac === deviceMac;
-
-    const parentText = this._extractParentText(attrs);
-    if (!parentText) return false;
-
-    const deviceName = String(this._ctx?.name || "").toLowerCase().trim();
-    const deviceModel = String(this._ctx?.model || "").toLowerCase().trim();
-    if (deviceName && parentText.includes(deviceName)) return true;
-    if (deviceModel && parentText.includes(deviceModel)) return true;
-    return false;
+  _clientPort(entityId, obj, deviceMac) {
+    if (!obj?.attributes || (entityId.startsWith("device_tracker.") && obj.state === "not_home")) return null;
+    if (!hasParentAttributes(obj.attributes) || !this._matchesParentDevice(obj.attributes, deviceMac)) return null;
+    const port = this._extractPortFromAttributes(obj.attributes, entityId);
+    return Number.isInteger(port) && port > 0 ? port : null;
   }
 
   _buildPortClientIndex() {
     const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
-    if (!deviceMac || !this._hass?.states) return new Map();
-
+    const states = this._hass?.states;
     const byPort = new Map();
-    for (const [entityId, obj] of Object.entries(this._hass.states)) {
-      const isTracker = entityId.startsWith("device_tracker.");
-      if (isTracker && obj?.state === "not_home") continue;
-      const attrs = obj?.attributes || {};
-      if (!this._matchesParentDevice(attrs, deviceMac)) continue;
+    if (!deviceMac || !states) return byPort;
 
-      const port = this._extractPortFromAttributes(attrs, entityId);
-      if (!Number.isInteger(port) || port < 1) continue;
+    // Keep references only for clients contributing to this panel's tooltips.
+    this._portClientStates = new Map();
+    for (const entityId of Object.keys(states)) {
+      const obj = states[entityId];
+      const port = this._clientPort(entityId, obj, deviceMac);
+      if (port == null) continue;
+      this._portClientStates.set(entityId, obj);
+      const attrs = obj.attributes;
 
       if (!byPort.has(port)) {
         byPort.set(port, { count: 0, names: new Set() });
       }
       const entry = byPort.get(port);
 
-      if (isTracker) {
+      if (entityId.startsWith("device_tracker.")) {
         const name = this._extractClientNameFromStateObj(obj, entityId);
         if (name) entry.names.add(name);
       }
@@ -1159,10 +1149,7 @@ class UnifiDeviceCard extends HTMLElement {
 
   _hasRelevantStateChanges(previousHass, nextHass) {
     const entityIds = this._relevantStateEntityIds();
-    // A live getter on previousHass can already point at the new states.
-    const previousStates = this._lastStates || {};
     const nextStates = nextHass?.states || {};
-    this._lastStates = nextStates;
     const previousRelevantStates = this._relevantStates;
     // Keep our own entity references: wrappers can reuse hass or its states
     // map and replace entries before calling the setter again.
@@ -1178,19 +1165,22 @@ class UnifiDeviceCard extends HTMLElement {
       if (previousRelevantStates.get(id) !== this._relevantStates.get(id)) return true;
     }
 
-    // Port tooltips also use clients outside the device's own entity registry.
-    // Check both snapshots so joining, moving and removed clients update too.
-    const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
-    if (deviceMac) {
-      for (const id of new Set([...Object.keys(previousStates), ...Object.keys(nextStates)])) {
-        const previous = previousStates[id];
-        const next = nextStates[id];
-        if (previous === next) continue;
-        if (this._matchesParentDevice(previous?.attributes || {}, deviceMac) ||
-            this._matchesParentDevice(next?.attributes || {}, deviceMac)) return true;
-      }
+    return this._hasPortClientChanges(nextStates);
+  }
+
+  _hasPortClientChanges(nextStates) {
+    if (!this._portClientStates) return false;
+    // The old states map may already contain the new entry or have lost it.
+    for (const [id, client] of this._portClientStates) {
+      if (nextStates[id] !== client) return true;
     }
 
+    // New clients may be outside the device registry, including sensor-based counters.
+    const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
+    for (const id of Object.keys(nextStates)) {
+      if (this._portClientStates.has(id)) continue;
+      if (this._clientPort(id, nextStates[id], deviceMac) != null) return true;
+    }
     return false;
   }
 
@@ -1466,7 +1456,7 @@ class UnifiDeviceCard extends HTMLElement {
     this._loadedDeviceId = null;
     this._contextLoadedAt = 0;
     this._relevantStates = null;
-    this._lastStates = null;
+    this._portClientStates = null;
     this._loading = false;
   }
 
@@ -1966,7 +1956,7 @@ class UnifiDeviceCard extends HTMLElement {
     const selectedPort = networkPorts.find((port) => port.key === this._selectedKey)
       || (this._config?.dynamic_port_details === true || selectedOutlet || this._selectedKey ? null : networkPorts[0])
       || null;
-    const portClientIndex = this._buildPortClientIndex();
+    const portClientIndex = showBack && networkPorts.length ? this._buildPortClientIndex() : null;
     const ventSlots = "<span></span>".repeat(5);
     if (!this._setCardContent(`${this._styles()}
       <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-chrome-bg: ${this._cardChromeBgStyle()}${this._customColorVars()}">
@@ -4579,6 +4569,7 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _renderPanelAndDetail() {
+    this._portClientStates = null;
     if (this._ctx?.type === "power_distribution") {
       this._renderPowerCard(this._ctx);
       return;
@@ -4754,7 +4745,7 @@ class UnifiDeviceCard extends HTMLElement {
 
     const visibleNumbered = normalizedNumbered.filter((slot) => !specialPortsInUse.has(slot.port));
     const reverseFrontpanel = this._rotate180Enabled(ctx);
-    const portClientIndex = this._buildPortClientIndex();
+    const portClientIndex = allSlots.length ? this._buildPortClientIndex() : null;
     const oddEvenRows = this._shouldUseOddEvenRows(ctx, visibleNumbered);
     const baseRowsRaw = this._buildEffectiveRows(ctx, visibleNumbered);
     const baseRows = oddEvenRows ? this._applyOddEvenRows(baseRowsRaw) : baseRowsRaw;

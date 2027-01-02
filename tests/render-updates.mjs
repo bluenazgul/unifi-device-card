@@ -1434,3 +1434,50 @@ test("clearing a manual link removes a PoE button that only the override supplie
   card.setConfig(config);
   assert.equal(toggle(), null);
 });
+
+test("external port clients stay live when HA replaces entries in the same states object", async () => {
+  const { card } = await fixture("USW48P");
+  const hass = card._hass;
+  card.hass = hass;
+  const id = "device_tracker.laptop";
+  const attrs = { sw_mac: mac, switch_port: 1, friendly_name: "Desk laptop" };
+  const refresh = () => { card.hass = hass; };
+  hass.states[id] = state("home", attrs);
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Desk laptop/);
+  hass.states[id] = state("home", { ...attrs, switch_port: 2 });
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Port 2[^"\n]*Desk laptop/);
+  hass.states[id] = state("not_home", attrs);
+  refresh();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Desk laptop/);
+  hass.states[id] = state("home", attrs);
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Desk laptop/);
+  delete hass.states[id];
+  refresh();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Desk laptop/);
+});
+
+test("APs without a port panel skip external client scans", async (t) => {
+  const { card } = await fixture("U7PRO");
+  update(card, {});
+  const match = t.mock.method(card, "_matchesParentDevice");
+  expectRetained(card, () => update(card, {
+    "device_tracker.mobile": state("home", { parent_mac: mac, friendly_name: "Mobile" }),
+  }));
+  assert.equal(match.mock.callCount(), 0);
+});
+
+test("port clients use parent text only when no valid parent MAC is available", async () => {
+  const { card } = await fixture("USW48P");
+  update(card, {});
+  const id = "sensor.office_port_1_clients";
+  const attrs = { connected_to: "Office port 1", clients: ["Workstation"] };
+  update(card, { [id]: state(1, attrs) });
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Workstation/);
+  update(card, { [id]: state(1, { ...attrs, parent_mac: "11:22:33:44:55:66" }) });
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Workstation/);
+  update(card, { [id]: state(1, { ...attrs, connected_to: "", network_device_mac: mac }) });
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Workstation/);
+});
