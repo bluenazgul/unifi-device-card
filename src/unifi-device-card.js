@@ -24,10 +24,8 @@ import {
   getPoeStatus,
   getPortSpeedText,
   hasTraffic,
-  hasUpsFrontDisplay,
   isUptimeTimestampState,
   isSfpLikePort,
-  isUpsTower,
   isOn,
   isPortConnected,
   mergePortsWithLayout,
@@ -39,16 +37,18 @@ import {
   normalizePortNames,
   parseLinkSpeedMbit,
   stateObj,
-  shouldShowHybridVisualPanel,
   supportsDeviceLayoutModes,
 } from "./helpers.js";
 import { isUnifiWlan } from "./classify.js";
 import { buildPortClientIndex, getPortClients, hasPortClientChanges } from "./port-clients.js";
 import { t } from "./translations.js";
 import {
-  formatUpsNumber, formatUpsRuntime, getDefaultUpsOutlet, getUpsBatteryLevel,
-  getUpsLoad, getUpsRuntimeSeconds, normalizeDefaultOutlet,
+  getDefaultUpsOutlet, getUpsLoad, normalizeDefaultOutlet,
 } from "./ups.js";
+import { renderAccessPoint } from "./renderers/access-point.js";
+import { renderNetwork } from "./renderers/network.js";
+import { renderSmartPower } from "./renderers/smartpower.js";
+import { renderUps } from "./renderers/ups.js";
 import "./unifi-device-card-editor.js";
 
 const VERSION = __VERSION__;
@@ -65,6 +65,15 @@ const LOG_STYLES = {
   debug: "color:#8ab4f8;font-weight:700;",
   trace: "color:#caa7ff;font-weight:700;",
 };
+
+function selectDeviceRenderer(ctx, layoutMode) {
+  if (ctx.type === "power_distribution") return renderSmartPower;
+  if (ctx.type === "ups") return renderUps;
+  if (layoutMode !== "network" && (ctx.type === "access_point" || ctx.layout?.supportsHybridLayouts)) {
+    return renderAccessPoint;
+  }
+  return renderNetwork;
+}
 
 class UnifiDeviceCard extends HTMLElement {
   static getConfigElement() {
@@ -1466,40 +1475,6 @@ class UnifiDeviceCard extends HTMLElement {
     return true;
   }
 
-  _upsMetrics() {
-    if (!this._telemetryEnabled() || !this._ctx || !this._hass) return [];
-    const battery = getUpsBatteryLevel(this._hass, this._ctx);
-    const runtime = formatUpsRuntime(this._hass, getUpsRuntimeSeconds(this._hass, this._ctx));
-    if (this._ctx.fake_device) {
-      const load = this._upsLoad();
-      return [
-        { key: "ups_battery_level", value: battery == null ? "—" : formatUpsNumber(this._hass, battery / 100, { style: "percent", maximumFractionDigits: 0 }) },
-        { key: "ups_battery_runtime", value: runtime },
-        ...(load ? [
-          { key: "ups_output_power", value: `${formatUpsNumber(this._hass, load.consumption)} W` },
-          { key: "ups_power_budget", value: `${formatUpsNumber(this._hass, load.budget)} W` },
-        ] : []),
-      ].filter((item) => item.value !== "—").map((item) => ({ ...item, label: this._t(item.key) }));
-    }
-    return [
-      "ups_battery_level",
-      "ups_battery_runtime",
-      "ups_output_power",
-      "ups_output_current",
-      "ups_output_voltage",
-      "ups_input_voltage",
-      "ups_bypass_voltage",
-      "ups_output_power_factor",
-      "ups_power_budget",
-      "ups_power_consumption",
-    ].map((key) => ({ key, entity: this._ctx[`${key}_entity`] }))
-      .filter((item) => item.entity && formatState(this._hass, item.entity) !== "—")
-      .map((item) => ({ key: item.key, label: this._t(item.key), value: item.key === "ups_battery_runtime" ? runtime
-        : item.key === "ups_battery_level" && battery != null
-          ? formatUpsNumber(this._hass, battery / 100, { style: "percent", maximumFractionDigits: 0 })
-          : formatState(this._hass, item.entity) }));
-  }
-
   _upsLoad() {
     if (!this._ctx?.fake_device) return getUpsLoad(this._hass, this._ctx);
     const consumption = (this._ctx.outlet_entities || []).reduce((total, outlet) =>
@@ -1508,27 +1483,6 @@ class UnifiDeviceCard extends HTMLElement {
     return getUpsLoad(this._hass, { ...this._ctx, [previewKey]: {
       ...this._ctx[previewKey], power_consumption: consumption,
     } });
-  }
-
-  _renderUpsSummary(battery, runtime, load, loadLabel = this._t("ups_load")) {
-    if (battery == null && runtime === "—" && !load) return "";
-    const percentText = (value) => formatUpsNumber(this._hass, value / 100, { style: "percent", maximumFractionDigits: 0 });
-    return `<div class="ups-summary">
-      ${battery != null ? `<div class="ups-summary-item">
-        <div class="detail-label">${this._escapeHtml(this._t("ups_battery_level"))}</div>
-        <div class="detail-value">${this._escapeHtml(percentText(battery))}</div>
-        <div class="ups-meter" role="progressbar" aria-label="${this._escapeAttr(this._t("ups_battery_level"))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${battery}"><i style="width:${battery}%"></i></div>
-      </div>` : ""}
-      ${runtime !== "—" ? `<div class="ups-summary-item">
-        <div class="detail-label">${this._escapeHtml(this._t("ups_battery_runtime"))}</div>
-        <div class="detail-value">${this._escapeHtml(runtime)}</div>
-      </div>` : ""}
-      ${load ? `<div class="ups-summary-item">
-        <div class="detail-label">${this._escapeHtml(loadLabel)}</div>
-        <div class="detail-value">${this._escapeHtml(`${formatUpsNumber(this._hass, load.consumption)} W · ${percentText(load.percent)}`)}</div>
-        <div class="ups-meter load" title="${this._escapeAttr(`${this._t("ups_power_budget")}: ${formatUpsNumber(this._hass, load.budget)} W`)}"><i style="width:${Math.min(100, load.percent)}%"></i></div>
-      </div>` : ""}
-    </div>`;
   }
 
   _upsOutletState(outlet) {
@@ -1602,19 +1556,6 @@ class UnifiDeviceCard extends HTMLElement {
     this._outletErrors.clear();
   }
 
-  _renderUpsOutletPort(outlet, light = false, selectedKey = null) {
-    const rawState = this._upsOutletState(outlet);
-    const enabled = rawState === "on";
-    const state = rawState ? this._t(enabled ? "state_on" : "state_off") : "—";
-    const key = `outlet:${outlet.index}`;
-    return `<button class="ups-outlet-port${light ? " light" : ""}${enabled ? " enabled" : ""}${selectedKey === key ? " selected" : ""}" data-outlet-key="${this._escapeAttr(key)}" aria-pressed="${selectedKey === key}" title="${this._escapeAttr([outlet.label, state, this._upsOutletPower(outlet)].filter(Boolean).join(" · "))}">
-      <span class="ups-outlet-socket"><span class="ups-outlet-recess"><i></i><i></i><i></i></span></span>
-      <span class="ups-outlet-led"></span>
-      <span class="ups-outlet-label">${this._escapeHtml(outlet.label)}</span>
-      ${this._config?.outlet_power_badges === true && this._upsOutletPower(outlet) != null ? `<span class="ups-outlet-power">${this._escapeHtml(this._upsOutletPower(outlet))}</span>` : ""}
-    </button>`;
-  }
-
   _renderUpsOutletDetail(outlet) {
     const rawState = this._upsOutletState(outlet);
     const enabled = rawState === "on";
@@ -1640,142 +1581,6 @@ class UnifiDeviceCard extends HTMLElement {
       </div>` : ""}
       ${error ? `<div class="ups-action-error" role="alert">${this._escapeHtml(this._t(error))}</div>` : ""}
       ${this._ctx?.fake_device === true ? `<div class="muted">${this._escapeHtml(this._t("ups_outlet_preview"))}</div>` : ""}`;
-  }
-
-  _renderOutletCount(outlets) {
-    if (!outlets.length) return "";
-    const on = outlets.filter((outlet) => this._upsOutletState(outlet) === "on").length;
-    const unknown = outlets.filter((outlet) => !this._upsOutletState(outlet)).length;
-    const text = this._t("ups_outlet_count").replace("{on}", String(on)).replace("{total}", String(outlets.length));
-    const title = unknown ? this._t("ups_outlet_unknown_count").replace("{count}", String(unknown)) : text;
-    return `<span class="chip compact" title="${this._escapeAttr(title)}">${this._escapeHtml(text)}${unknown ? " · —" : ""}</span>`;
-  }
-
-  _renderPowerOutlet(outlet, selectedKey) {
-    const rawState = this._upsOutletState(outlet);
-    const state = rawState ? this._t(rawState === "on" ? "state_on" : "state_off") : "—";
-    const key = `outlet:${outlet.index}`;
-    const selected = selectedKey === key;
-    const power = this._config?.outlet_power_badges === true ? this._upsOutletPower(outlet) : null;
-    return `<button class="ups-outlet-port power-outlet-port${selected ? " selected" : ""}" data-outlet-key="${key}" aria-pressed="${selected}" title="${this._escapeAttr([outlet.label, state, this._upsOutletPower(outlet)].filter(Boolean).join(" · "))}">
-      <span class="power-outlet-symbol${rawState === "on" ? " enabled" : ""}" aria-hidden="true">⏻</span>
-      <span class="power-outlet-label">${this._escapeHtml(outlet.label)}</span>
-      <span class="power-outlet-status">${this._escapeHtml(state)}</span>
-      ${power != null ? `<span class="ups-outlet-power">${this._escapeHtml(power)}</span>` : ""}
-    </button>`;
-  }
-
-  _renderPowerCard(ctx) {
-    const outlets = ctx.outlet_entities || [];
-    const selectedOutlet = outlets.find((outlet) => `outlet:${outlet.index}` === this._selectedKey)
-      || (isDynamicOutletDetailsEnabled(this._config) ? null : getDefaultUpsOutlet(outlets, this._config?.default_outlet));
-    const load = this._telemetryEnabled() ? this._upsLoad() : null;
-    const summary = this._renderUpsSummary(null, "—", load, this._t("power_load"));
-    const metrics = this._telemetryEnabled() ? ["ups_power_budget", "ups_power_consumption"]
-      .filter((key) => !load || key === "ups_power_budget")
-      .map((key) => ({ label: this._t(key), value: ctx.fake_device && load
-        ? `${formatUpsNumber(this._hass, load.budget)} W` : formatState(this._hass, ctx[`${key}_entity`]) }))
-      .filter((item) => item.value !== "—") : [];
-    const headerTitle = this._title();
-    if (!this._setCardContent(`${this._styles()}
-      <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
-        ${this._renderHeader(`
-            ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
-            ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${this._escapeHtml(this._subtitle())}</div>` : ""}`, `
-            ${this._renderOutletCount(outlets)}
-            ${ctx.reboot_entity ? `<button class="chip compact" data-action="reboot-device">↻ ${this._escapeHtml(this._t("reboot"))}</button>` : ""}`, "header-actions ups-header-actions")}
-        ${summary ? `<div class="section ups-summary-section">${summary}</div>` : ""}
-        <div class="power-outlet-panel${this._config?.show_back_panel === false ? " no-panel-bg" : ""}">
-          <div class="panel-label">${this._escapeHtml(this._t("ups_outlets"))}</div>
-          ${outlets.length ? `<div class="power-outlets">${outlets.map((outlet) => this._renderPowerOutlet(outlet, selectedOutlet ? `outlet:${selectedOutlet.index}` : null)).join("")}</div>` : `<div class="muted">${this._escapeHtml(this._t("no_ports"))}</div>`}
-          ${ctx.fake_device ? `<div class="muted">${this._escapeHtml(this._t("power_preview"))}</div>` : ""}
-        </div>
-        ${selectedOutlet ? `<div class="section">${this._renderUpsOutletDetail(selectedOutlet)}</div>` : ""}
-        ${metrics.length ? `<div class="section">
-          <div class="detail-title">${this._escapeHtml(this._t("power_telemetry"))}</div>
-          <div class="detail-grid">${metrics.map((item) => `<div class="detail-item"><div class="detail-label">${this._escapeHtml(item.label)}</div><div class="detail-value">${this._escapeHtml(item.value)}</div></div>`).join("")}</div>
-        </div>` : ""}
-      </ha-card>`)) return;
-    this._attachDeviceLinkHandler();
-    this._attachPortActionHandlers();
-    this._attachOutletHandlers();
-  }
-
-  _renderUpsCard(ctx) {
-    const metrics = this._upsMetrics().filter((item) => !["ups_battery_level", "ups_battery_runtime"].includes(item.key));
-    const telemetryEnabled = this._telemetryEnabled();
-    const battery = telemetryEnabled ? getUpsBatteryLevel(this._hass, ctx) : null;
-    const runtime = telemetryEnabled ? formatUpsRuntime(this._hass, getUpsRuntimeSeconds(this._hass, ctx)) : "—";
-    const load = telemetryEnabled ? this._upsLoad() : null;
-    const summary = this._renderUpsSummary(battery, runtime, load);
-    const batteryText = battery == null ? "—" : formatUpsNumber(this._hass, battery / 100, { style: "percent", maximumFractionDigits: 0 });
-    const headerTitle = this._title();
-    const hasDisplay = hasUpsFrontDisplay(ctx?.device || ctx?.identity);
-    const tower = isUpsTower(ctx?.device || ctx?.identity);
-    const upsLayout = normalizeUpsLayout(this._config?.ups_layout);
-    const showFront = upsLayout !== "back";
-    const showBack = upsLayout !== "front";
-    const showBackPanel = this._config?.show_back_panel !== false;
-    const outlets = ctx?.outlet_entities || [];
-    const { specials, numbered } = this._buildSlotData(ctx);
-    const networkPorts = [...specials, ...numbered];
-    const selectedOutlet = outlets.find((outlet) => `outlet:${outlet.index}` === this._selectedKey)
-      || (isDynamicOutletDetailsEnabled(this._config) || this._selectedKey ? null : getDefaultUpsOutlet(outlets, this._config?.default_outlet))
-      || null;
-    const selectedPort = networkPorts.find((port) => port.key === this._selectedKey)
-      || (this._config?.dynamic_port_details === true || selectedOutlet || this._selectedKey ? null : networkPorts[0])
-      || null;
-    const portClientIndex = showBack && networkPorts.length ? this._buildPortClientIndex() : null;
-    const ventSlots = "<span></span>".repeat(5);
-    if (!this._setCardContent(`${this._styles()}
-      <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
-        ${this._renderHeader(`
-            ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
-            ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${this._escapeHtml(this._subtitle())}</div>` : ""}`, `
-            ${this._renderOutletCount(outlets)}
-            ${ctx?.reboot_entity ? `<button class="chip compact" data-action="reboot-device">↻ ${this._escapeHtml(this._t("reboot"))}</button>` : ""}`, "header-actions ups-header-actions")}
-        ${summary ? `<div class="section ups-summary-section">${summary}${ctx?.fake_device ? `<div class="muted">${this._escapeHtml(this._t("ups_preview"))}</div>` : ""}</div>` : ""}
-        ${showFront ? `<div class="ups-visual${tower ? " tower" : ""}" role="img" aria-label="${this._escapeAttr([ctx?.model || "UniFi UPS", ...(battery != null ? [`${this._t("ups_battery_level")}: ${batteryText}`] : []), ...(runtime !== "—" ? [runtime] : [])].join(" · "))}">
-          ${tower ? `<div class="ups-tower">
-            <div class="ups-tower-vents left"></div>
-            <div class="ups-tower-vents right"></div>
-            <div class="ups-tower-power"><span></span></div>
-            <div class="ups-tower-battery">${Array.from({ length: 5 }, (_, index) => `<i class="${battery != null && battery > index * 20 ? "active" : ""}"></i>`).join("")}</div>
-            <div class="ups-tower-seam"></div>
-            <div class="ups-tower-logo">U</div>
-            <div class="ups-tower-mark"><i></i> UPS</div>
-          </div>` : `
-          <div class="ups-chassis${hasDisplay ? " pro" : ""}">
-            <div class="ups-vents top">${ventSlots}</div>
-            <div class="ups-power"><span></span></div>
-            <div class="ups-wordmark"><i></i><strong>UPS</strong>${hasDisplay ? " Pro" : ""}</div>
-            ${hasDisplay ? `<div class="ups-display">
-              <div class="ups-display-reading"><strong>${this._escapeHtml(batteryText)}</strong><small>${this._escapeHtml(runtime)}</small></div>
-            </div>` : `<div class="ups-logo">U</div>`}
-            <div class="ups-vents bottom">${ventSlots}</div>
-          </div>
-          `}
-        </div>` : ""}
-        ${showBack && (outlets.length || networkPorts.length) ? `<div class="ups-connection-panel${tower ? " tower" : " rack"}${showBackPanel ? "" : " no-panel-bg"}">
-          <div class="panel-label">${this._escapeHtml(this._t("back_panel"))}</div>
-          ${outlets.length ? `<div class="ups-physical-outlets">${outlets.map((outlet) => this._renderUpsOutletPort(outlet, tower, selectedOutlet ? `outlet:${selectedOutlet.index}` : null)).join("")}</div>` : ""}
-          ${networkPorts.length ? `<div class="ups-network-ports">${networkPorts.map((port) => this._renderPortButton(port, selectedPort?.key, portClientIndex)).join("")}</div>` : ""}
-        </div>` : ""}
-        ${showBack && selectedOutlet ? `<div class="section">${this._renderUpsOutletDetail(selectedOutlet)}</div>` : ""}
-        ${showBack && selectedPort ? `<div class="section">${this._renderPortDetail(selectedPort)}</div>` : ""}
-        ${telemetryEnabled && (metrics.length || !summary) ? `<div class="section">
-          <div class="detail-title">${this._escapeHtml(this._t("ups_telemetry"))}</div>
-          ${metrics.length ? `<div class="detail-grid">${metrics.map((item) => `
-            <div class="detail-item">
-              <div class="detail-label">${this._escapeHtml(item.label)}</div>
-              <div class="detail-value">${this._escapeHtml(item.value)}</div>
-            </div>`).join("")}</div>` : battery == null && runtime === "—" && !load ? `<div class="muted">${this._escapeHtml(this._t("telemetry_unavailable_title"))}</div>` : ""}
-          ${ctx?.fake_device ? `<div class="muted">${this._escapeHtml(this._t("ups_preview"))}</div>` : ""}
-        </div>` : ""}
-      </ha-card>`)) return;
-    this._attachDeviceLinkHandler();
-    this._attachPortActionHandlers();
-    this._attachOutletHandlers();
   }
 
   _attachOutletHandlers() {
@@ -2109,253 +1914,24 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _renderPanelAndDetail() {
-    if (this._ctx?.type === "power_distribution") {
-      this._renderPowerCard(this._ctx);
-      return;
-    }
-    if (this._ctx?.type === "ups") {
-      this._renderUpsCard(this._ctx);
-      return;
-    }
-    const layoutMode = this._deviceLayoutMode(this._ctx);
-    const renderApLayout = layoutMode !== "network" && (
-      this._ctx?.type === "access_point" || this._ctx?.layout?.supportsHybridLayouts
-    );
-    if (renderApLayout) {
-      // The AP disc renders a .frontpanel too, so _finalizeRender measures it
-      // and compares _maxFittableColumns() against _renderedFittableColumns.
-      // Record the value here as well, or an AP card re-renders every frame.
-      // In-Wall APs with an integrated port grid overwrite it in
-      // _buildEffectiveRows.
+    const ctx = this._ctx;
+    const render = selectDeviceRenderer(ctx, this._deviceLayoutMode(ctx));
+    if (render === renderAccessPoint) {
+      // The AP face also has a front panel. Track its width to avoid a resize
+      // loop. Integrated port grids refine this measurement when rendered.
       this._renderedFittableColumns = this._maxFittableColumns();
       this._syncUptimeRefreshTimer();
-      const online = this._isDeviceOnline();
-      const compactApView = this._apCompactViewEnabled();
-      const showVisualPanel = shouldShowHybridVisualPanel(this._ctx?.layout, this._config);
-      const apStatusRaw = this._apStatusRaw(this._ctx?.ap_status_entity);
-      const apStatus = this._apStatusState(this._ctx?.ap_status_entity);
-      const apStatusClass = apStatusRaw === "connected" ? "online" : (apStatusRaw === "disconnected" ? "offline" : "pending");
-      const uptime = this._apUptimeState(this._ctx?.uptime_entity);
-      const clients = this._wholeNumberState(this._ctx?.clients_entity);
-      const apUplink = this._apUplinkText(this._ctx?.ap_uplink);
-      const apUplinkTooltip = this._apUplinkTooltip(this._ctx?.ap_uplink);
-      const { ledEntity, ledEnabled, ringColor } = this._apLedState();
-      const isFiveGBackup = this._ctx?.layout?.frontStyle === "ap-5g-backup";
-      const apFrontStyle = this._ctx?.layout?.apFrontStyle || this._ctx?.layout?.frontStyle;
-      const isInWallAp = apFrontStyle === "ap-in-wall";
-      const isU7Outdoor = apFrontStyle === "ap-u7-outdoor";
-      const isDreamMachine = apFrontStyle === "ap-dream-machine";
-      const isDreamRouter = apFrontStyle === "ap-dream-router";
-      const shapedApStyles = new Set([
-        "ap-mesh-column", "ap-mesh-antenna", "ap-ac-mesh", "ap-mesh-pro", "ap-outdoor-panel",
-        "ap-extender", "ap-u7-mesh-wall", "ap-sector", "ap-bridge", "ap-device-bridge", "ap-device-bridge-iot", "ap-device-bridge-pro", "ap-device-bridge-sector", "ap-building-bridge", "ap-e7", "ap-e7-audience", "ap-basestation",
-        "ap-dream-machine", "ap-dream-router",
-      ]);
-      const renderedApStyle = isFiveGBackup || isInWallAp || isU7Outdoor || shapedApStyles.has(apFrontStyle)
-        ? apFrontStyle
-        : "ap-disc";
-      const usesApEdgeGlow = !!this._ctx?.layout?.apEdgeGlow;
-      const fiveGDisplay = isFiveGBackup ? this._fiveGBackupDisplayData(uptime) : null;
-
-      const headerTitle = this._title();
-      const headerMetrics = compactApView && !this._apCompactHeaderTelemetryEnabled()
-        ? []
-        : this._headerMetrics();
-
-      const escapedHeaderTitle = this._escapeHtml(headerTitle);
-      const escapedSubtitle = this._escapeHtml(this._subtitle());
-      if (!this._setCardContent(`${this._styles()}
-        <ha-card class="ap-card ${compactApView ? "compact" : ""}" style="${this._cardBackgroundVars()}; --ap-ring-color: ${ringColor}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
-          ${this._renderHeader(`
-              ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
-              ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${escapedSubtitle}</div>` : ""}
-              ${this._headerMetricsHTML(headerMetrics)}`, `
-              ${this._ctx?.reboot_entity ? `<button class="chip compact" data-action="reboot-device">↻ ${this._escapeHtml(this._t("reboot"))}</button>` : ""}
-              ${ledEntity ? `<button class="chip compact" data-action="toggle-led" style="--led-indicator: ${ledEnabled ? ringColor : "#868b93"}"><span class="led-indicator"></span>LED</button>` : ""}`, "header-actions")}
-
-          <div class="ap-layout ${compactApView ? "compact" : ""}${showVisualPanel ? "" : " panel-hidden"}${showVisualPanel && this._integratedPortsEnabled(this._ctx) && this._ctx?.numberedPorts?.length ? " has-integrated-ports" : ""}">
-            ${showVisualPanel ? `
-            <div class="frontpanel ${renderedApStyle}">
-              ${isFiveGBackup ? `
-              <div class="ap-device ap-5g-device">
-                <div class="ap-5g-face"></div>
-                <div class="ap-5g-display">
-                  <div class="ap-5g-display-top">5G</div>
-                  <div class="ap-5g-bars">${[1, 2, 3, 4, 5].map((bar) => `<span class="${bar <= 4 ? "" : "inactive"}"></span>`).join("")}</div>
-                  <div class="ap-5g-uptime">
-                    <span>${this._escapeHtml(`${this._t("uptime")}:`)}</span>
-                    <span class="ap-5g-uptime-value">${this._escapeHtml(fiveGDisplay.uptime)}</span>
-                  </div>
-                  <div class="ap-5g-metrics">
-                    <div class="ap-5g-metric"><span>CPU</span><div class="ap-5g-meter"><span style="--ap-5g-meter-value: ${this._escapeAttr(`${fiveGDisplay.cpuBar}%`)}"></span></div></div>
-                    <div class="ap-5g-metric"><span>RAM</span><div class="ap-5g-meter memory"><span style="--ap-5g-meter-value: ${this._escapeAttr(`${fiveGDisplay.memoryBar}%`)}"></span></div></div>
-                  </div>
-                </div>
-                <div class="ap-5g-label">UniFi 5G</div>
-              </div>` : isInWallAp ? `
-              <div class="ap-device ap-in-wall-device">
-                <div class="ap-in-wall-led ${ledEnabled ? "" : "off"}"></div>
-                <div class="ap-in-wall-logo">U</div>
-              </div>` : isU7Outdoor ? `
-              <div class="ap-device ap-u7-outdoor-device">
-                <div class="ap-u7-outdoor-logo">U</div>
-                <div class="ap-u7-outdoor-led ${ledEnabled ? "" : "off"}"></div>
-              </div>` : isDreamMachine || isDreamRouter ? `
-              <div class="ap-device ap-shaped-device ${apFrontStyle}-device${ledEnabled ? "" : " off"}">
-                ${isDreamRouter ? `<div class="ap-dream-router-display"></div>` : ""}
-              </div>` : shapedApStyles.has(apFrontStyle) ? `
-              <div class="ap-device ap-shaped-device ${apFrontStyle}-device${usesApEdgeGlow ? " edge-glow" : ""}${ledEnabled ? "" : " off"}">
-                <div class="ap-shaped-logo">U</div>
-                <div class="ap-shaped-led ${ledEnabled ? "" : "off"}"></div>
-              </div>` : `
-              <div class="ap-device">
-                <div class="ap-ring ${ledEnabled ? "online" : "off"}">
-                  <div class="ap-logo">u</div>
-                </div>
-              </div>`}
-            </div>` : ""}
-
-            <div class="section">
-              <div class="detail-grid">
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("ap_status"))}</div>
-                  <div class="detail-value ${apStatusClass}">${this._escapeHtml(apStatus || (online ? this._t("state_connected") : this._t("state_disconnected")))}</div>
-                </div>
-                ${compactApView ? `
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("clients"))}</div>
-                  <div class="detail-value">${this._escapeHtml(clients)}</div>
-                </div>
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("uptime"))}</div>
-                  <div class="detail-value">${this._escapeHtml(uptime)}</div>
-                </div>` : `
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("uptime"))}</div>
-                  <div class="detail-value">${this._escapeHtml(uptime)}</div>
-                </div>
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("clients"))}</div>
-                  <div class="detail-value">${this._escapeHtml(clients)}</div>
-                </div>`}
-                ${apUplink ? `
-                <div class="detail-item">
-                  <div class="detail-label">${this._escapeHtml(this._t("uplink"))}</div>
-                  <div class="detail-value" title="${this._escapeAttr(apUplinkTooltip)}">${this._escapeHtml(apUplink)}</div>
-                </div>` : ""}
-              </div>
-            </div>
-          </div>
-
-          ${this._renderNetworkMetrics()}
-          ${showVisualPanel ? this._renderIntegratedPortSection(this._ctx) : ""}
-        </ha-card>`, headerMetrics)) return;
-
-      this._attachPortActionHandlers();
-      this._attachDeviceLinkHandler();
-      this.shadowRoot.querySelector("[data-action='toggle-led']")
-        ?.addEventListener("click", () => this._toggleEntity(this._ctx?.led_switch_entity));
-
-      return;
     }
-
-    this._renderNetworkCard(this._ctx);
-  }
-
-  _renderNetworkCard(ctx) {
-    const slotData = this._buildSlotData(ctx);
-    const { specials: allSpecials, numbered: normalizedNumbered } = this._applySpecialPortSelection(
-      slotData.specials,
-      slotData.numbered
-    );
-
-    const allSlots = [...allSpecials, ...normalizedNumbered];
-    const selected = allSlots.find((p) => p.key === this._selectedKey)
-      || (this._config?.dynamic_port_details === true ? null : allSlots[0])
-      || null;
-    const connected = this._connectedCount(allSlots);
-    const layoutTheme = ctx?.layout?.theme;
-    const theme = this._safeClassToken(layoutTheme || "dark", "dark");
-    const frontStyle = this._safeClassToken(ctx?.layout?.frontStyle || "single-row", "single-row");
-    const showPanel = this._config?.show_panel !== false && !!layoutTheme;
-
-    const specialPortsInUse = new Set(
-      allSpecials
-        .map((slot) => slot?.port)
-        .filter((port) => Number.isInteger(port))
-    );
-
-    const visibleNumbered = normalizedNumbered.filter((slot) => !specialPortsInUse.has(slot.port));
-    const reverseFrontpanel = this._rotate180Enabled(ctx);
-    const portClientIndex = allSlots.length ? this._buildPortClientIndex() : null;
-    const oddEvenRows = this._shouldUseOddEvenRows(ctx, visibleNumbered);
-    const baseRowsRaw = this._buildEffectiveRows(ctx, visibleNumbered);
-    const baseRows = oddEvenRows ? this._applyOddEvenRows(baseRowsRaw) : baseRowsRaw;
-    const effectiveRows = reverseFrontpanel
-      ? baseRows.map((row) => [...row].reverse()).reverse()
-      : baseRows;
-    const renderedSpecials = reverseFrontpanel ? [...allSpecials].reverse() : allSpecials;
-
-    // A slot may name the port row it belongs beside, which is how the real
-    // front panels put their SFP cages and WAN port next to the RJ45 block
-    // instead of above it. Slots without a row keep the leading row.
-    const sideSpecials = new Map();
-    const topSpecials = [];
-    for (const slot of renderedSpecials) {
-      const row = slot?.row;
-      if (!Number.isInteger(row)) {
-        topSpecials.push(slot);
-        continue;
-      }
-      const index = reverseFrontpanel ? effectiveRows.length - 1 - row : row;
-      // Repacking (force_sequential_ports, narrow cards) can leave fewer rows
-      // than the model declares. A slot that names a missing row joins the
-      // leading row instead of disappearing with it.
-      if (index < 0 || index >= effectiveRows.length) {
-        topSpecials.push(slot);
-        continue;
-      }
-      if (!sideSpecials.has(index)) sideSpecials.set(index, []);
-      sideSpecials.get(index).push(slot);
-    }
-
-    const specialRow = topSpecials.length
-      ? `<div class="special-row">${topSpecials.map((s) => this._renderPortButton(s, selected?.key, portClientIndex)).join("")}</div>`
-      : "";
-
-    const panelRowsHtml = this._renderPortRows(effectiveRows, visibleNumbered, selected?.key, portClientIndex, {
-      oddEvenRows, sideSpecials,
-    });
-    const panelPortsHtml = reverseFrontpanel
-      ? `${panelRowsHtml}${specialRow}`
-      : `${specialRow}${panelRowsHtml}`;
-    const panelContentHtml = panelPortsHtml || `<div class="muted" style="padding:8px 0">${this._escapeHtml(this._t("no_ports"))}</div>`;
-
-    const headerTitle = this._title();
-    const headerMetrics = this._headerMetrics();
-
-    const escapedHeaderTitle = this._escapeHtml(headerTitle);
-    const escapedSubtitle = this._escapeHtml(this._subtitle());
-    if (!this._setCardContent(`${this._styles()}
-      <ha-card style="${this._cardBackgroundVars()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
-        ${this._renderHeader(`
-            ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
-            ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${escapedSubtitle}</div>` : ""}
-            ${this._headerMetricsHTML(headerMetrics)}`, `
-            ${ctx?.reboot_entity ? `<button class="chip compact" data-action="reboot-device">↻ ${this._escapeHtml(this._t("reboot"))}</button>` : ""}
-            <div class="chip"><div class="dot"></div>${this._escapeHtml(`${connected}/${allSlots.length}`)}</div>`, "header-actions")}
-
-        <div class="frontpanel ${frontStyle} theme-${theme}${showPanel ? "" : " no-panel-bg"}${reverseFrontpanel ? " rotate180-enabled" : ""}">
-          ${this._config?.show_panel_label !== false ? `<div class="panel-label">${this._escapeHtml(this._t("front_panel"))}</div>` : ""}
-          ${panelContentHtml}
-        </div>
-
-        ${this._renderNetworkMetrics()}
-        ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${this._renderPortDetail(selected)}</div>` : ""}
-      </ha-card>`, headerMetrics)) return;
+    const { html, headerMetrics } = render(this, ctx);
+    if (!this._setCardContent(html, headerMetrics)) return;
 
     this._attachPortActionHandlers();
     this._attachDeviceLinkHandler();
+    if (isOutletDeviceType(ctx.type)) this._attachOutletHandlers();
+    if (render === renderAccessPoint) {
+      this.shadowRoot.querySelector("[data-action='toggle-led']")
+        ?.addEventListener("click", () => this._toggleEntity(this._ctx?.led_switch_entity));
+    }
   }
 
   _renderHeader(info, actions, actionsClass = "header-actions") {

@@ -1546,3 +1546,28 @@ test("changing card styles restores legacy LED timing and default fonts independ
   card.setConfig({ device_id: "device" });
   assert.equal(styles(), initial);
 });
+
+for (const model of ["U6IW", "UDR7"]) {
+  test(`${model}: switching renderers keeps the port selection and binds each action once`, async () => {
+    const { card, calls } = await fixture(model);
+    for (const [step, mode] of ["combined", "network", "ap", "combined"].entries()) {
+      card.setConfig({ ...card._config, device_layout: mode });
+      const root = card.shadowRoot;
+      assert.equal(!!root.querySelector(".ap-card"), mode !== "network", mode);
+      assert.equal(!!root.querySelector(".integrated-port-section"), mode === "combined", mode);
+      if (mode === "ap") {
+        assert.equal(root.querySelector(".port"), null);
+      } else {
+        const port = root.querySelector('[data-key="port-2"]');
+        assert.ok(port, mode);
+        if (step === 0) port.click();
+        assert.equal(card._selectedKey, "port-2");
+        assert.ok(root.querySelector('[data-key="port-2"].selected'));
+      }
+      card._render();
+      calls.length = 0;
+      root.querySelector('[data-action="reboot-device"]').click();
+      assert.deepEqual(calls, [["button", "press", { entity_id: "button.reboot" }]]);
+    }
+  });
+}
