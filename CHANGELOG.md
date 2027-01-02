@@ -1,9 +1,19 @@
 # Changelog
 
-## [v1.0.12]
+## [v1.0.20]
+
+### 🥂 Happy New Year 2027! Thank you for all the support, issues, and PRs.
+
+### ✨ Features
+
+- This release already includes new features and compatibility for new Unifi Sensors comming in **Home Assistant 2027.1**.
 
 ### 🐛 Bug Fixes
 
+- Restore the original PoE controls and traffic readings when a manual link speed sensor is changed or removed.
+- Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
+- Keep all LAN ports visible on AC In-Wall, AC In-Wall Pro, U6 In-Wall, U6 Enterprise In-Wall and U7 In-Wall devices. Recognize `G7IW` as U7 In-Wall and distinguish it from the legacy AC model `U7IW`.
+- Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
 - Show the translated link status in port details and tooltips instead of the internal `no_link` key.
 - Preserve literal dollar signs and special characters in port and outlet confirmation dialogs.
 - Refresh port tooltips when Home Assistant adds, replaces or removes client states in the same `hass.states` object.
@@ -30,31 +40,6 @@
 - Reuse port rows, details and controls across layouts. Centralize DOM updates and event binding in the card so retained controls keep a single handler.
 - Consolidate model identifier resolution and check all registered model aliases. Extend regression tests for editor interactions, layout changes, live client updates and translation placeholders.
 - Enable the recommended ESLint rules, remove unused code and update the HTML parser used by the test environment.
-
-### ✨ Hints
-
-If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
-
-If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
-
-<a href="https://www.paypal.me/bluenazgul">
-  <img
-    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
-    alt="Donate with PayPal"
-    width="220"
-  />
-</a>
-
-<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
-
-## [v1.0.11]
-
-### 🐛 Bug Fixes
-
-- Restore the original PoE controls and traffic readings when a manual link speed sensor is changed or removed.
-- Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
-- Keep all LAN ports visible on AC In-Wall, AC In-Wall Pro, U6 In-Wall, U6 Enterprise In-Wall and U7 In-Wall devices. Recognize `G7IW` as U7 In-Wall and distinguish it from the legacy AC model `U7IW`.
-- Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
 
 ### ✨ Hints
 
