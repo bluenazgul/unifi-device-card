@@ -250,9 +250,11 @@ port_5: sensor.office_switch_port_5_link_speed
 
 The key identifies an existing physical port. The referenced sensor must belong to that port and be enabled/available in Home Assistant. The card may find matching RX/TX and PoE entities with the same sensor-name prefix, but the override does not create missing entities.
 
+Selecting a different device in the visual editor clears manual `port_<number>` mappings so that the card cannot reuse sensors or PoE controls from the previous device.
+
 ### Local model previews
 
-Enable **Fake Device** in the editor and select a model to preview its layout without real hardware. Preview outlet controls change local example states and never call Home Assistant services. The editor stores `fake_device: true` and the corresponding `fake:<MODEL_KEY>` device ID; turn preview mode off before selecting a real device.
+Enable **Fake Device** in the editor and select a model to preview its layout without real hardware. Preview outlet controls change local example states and never call Home Assistant services. The editor stores `fake_device: true` and the corresponding `fake:<MODEL_KEY>` device ID; turn preview mode off before selecting a real device. Equivalent hardware codes share one preview. Previously saved preview IDs still load and remain unchanged when you edit unrelated settings.
 
 ## Configuration options
 
@@ -334,6 +336,8 @@ Unset options use the defaults below. Model-specific settings take effect only w
 
 ### Access points and hybrid devices
 
+The AC In-Wall, AC In-Wall Pro and U7 In-Wall default to LAN 1–2 and uplink 3. The In-Wall HD, U6 In-Wall and U6 Enterprise In-Wall default to LAN 1–4 and uplink 5. The card keeps all jacks visible when only some ports report data. PoE passthrough defaults to LAN 1. Matching UniFi input and output labels plus a PoE output entity can identify a different mapping. The legacy controller code `U7IW` identifies the AC In-Wall, while `U7-IW` identifies the Wi-Fi 7 model.
+
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `device_layout` | string | `combined` | Supported hybrid gateways/APs and multi-port APs: `combined`, `network`, or `ap`. The legacy `integrated_ports: false` remains an AP-only alias. |
@@ -370,16 +374,15 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | UPS Tower (`USWDA23`, `USWDA24`) | 10 outlets + 1 management RJ45 | White tower |
 | SmartPower Strip (`UP6`, `USP-Strip`) | 6 AC outlets + 1 shared USB group | Outlet overview |
 | SmartPower PDU Pro (`USPPDUP`, `USP-PDU-Pro`) | 16 AC outlets + 4 USB outlets | Outlet overview |
-| UniFi Switch Compact 8 (`USC8`) | 8 | Silver |
-| UniFi Switch 8 (`US8`) | 8 | Silver |
+| UniFi Switch 8 (`US8`, `USC8`) | 8 | Silver |
 | UniFi Switch 8 60W (`US8P60`) | 8 | Silver |
 | UniFi Switch 8 150W (`US8P150`) | 8 + 2 SFP | Silver |
 | UniFi Switch 16 PoE 150W (`US16P150`) | 16 + 2 SFP | Silver |
 | USW Flex Mini (`USMINI`) | 4 + Uplink | White |
 | USW Flex (`USF5P`) | 4 + Uplink | White |
-| USW Flex 2.5G 5 (`USWFLEX25G5`) | 4 + Uplink | White |
-| USW Flex 2.5G 8 (`USWFLEX25G8`) | 8 + Uplink + 1 SFP | White |
-| USW Flex 2.5G 8 PoE (`USWFLEX25G8POE`) | 8 + Uplink + 1 SFP | White |
+| USW Flex 2.5G 5 (`USWFLEX25G5`, `USM25G5`) | 4 + Uplink | White |
+| USW Flex 2.5G 8 (`USWFLEX25G8`, `USM25G8`) | 8 + Uplink + 1 SFP | White |
+| USW Flex 2.5G 8 PoE (`USWFLEX25G8POE`, `USM25G8P`) | 8 + Uplink + 1 SFP | White |
 | USW Lite 8 PoE (`USL8LP`, `USL8LPB`) | 8 | White |
 | USW Lite 16 PoE (`USL16LP`, `USL16LPB`) | 16 | White |
 | USW 16 PoE (`USL16P`) | 16 + 2 SFP | Silver |
@@ -409,16 +412,17 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | USW WAN / WAN RJ45 (`USWWAN`, `USWWANRJ45`) | 4 | Silver |
 | USW Mission Critical (`USWMISSIONCRITICAL`) | 9 | Silver |
 | USW Industrial (`USWINDUSTRIAL`, `USC8P450`) | 10 RJ45 (8 PoE++) | Silver |
+| USW Industrial (`USWED05`, `USI8P`) | 10 RJ45 (separate PoE layout) | Silver |
 | USW Aggregation (`USL8A`) | 8 SFP+ | Silver |
 | USW Pro Aggregation (`USAGGPRO`) | 28 SFP+ + 4 SFP28 | Silver |
 | Pro XG Aggregation (`USWF003`) | 32 SFP28 | Silver |
 | USW Ultra (`USWULTRA`) | 8 | White |
 | USW Ultra 60W (`USWULTRA60W`) | 8 | White |
 | USW Ultra 210W (`USWULTRA210W`) | 8 | White |
-| USW Pro XG 8 PoE (`USWPROXG8POE`) | 8 + 2 SFP+ | Silver |
+| USW Pro XG 8 PoE (`USWPROXG8POE`, `USPXG8P`) | 8 + 2 SFP+ | Silver |
 | USW Pro 8 PoE (`USLP8P`) | 8 + 2 SFP+ | Silver |
 | Long-Range Switch 8 PoE (`USWED99`) | 8 long-range RJ45 + GbE/SFP combo uplink | Silver |
-| USW Pro XG 10 PoE (`USWPROXG10POE`) | 10 + 2 SFP+ | Silver |
+| USW Pro XG 10 PoE (`USWPROXG10POE`, `USPXG10P`) | 10 + 2 SFP+ | Silver |
 | USW Pro XG 24 / 24 PoE (`USWPROXG24`, `USWPROXG24POE`) | 24 + 2 SFP28 | Silver |
 | USW Pro XG 48 / 48 PoE (`USWPROXG48`, `USWPROXG48POE`) | 48 + 4 SFP28 | Silver |
 | USW Pro HD 24 / 24 PoE (`USWPROHD24`, `USWPROHD24POE`) | 24 + 4 SFP+ | Silver |
@@ -461,8 +465,8 @@ Unset options use the defaults below. Model-specific settings take effect only w
 
 | Design | Explicitly recognized models | Display behavior |
 |---|---|---|
-| Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
-| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`), UAP In-Wall HD (`UAPIWHD`), U6 In-Wall (`U6IW`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
+| Round AP | UAP, UAP-LR, UAP-Pro, UAP AC/Lite/LR/Pro, nanoHD, HD, XG, SHD, U6 Lite/LR/Pro/Plus/Enterprise, U7 Pro/Pro Max (`U7ENT`, `U7PROMAX`)/LR/Lite/Pro XG/Pro XGS | Standard scalable circular HTML AP face and safe fallback for unknown APs |
+| Wall / In-Wall | UniFi AP In-Wall (`UAPIW`), UAP AC In-Wall (`UAPACIW`, `U7IW`), UAP AC In-Wall Pro (`UAPACIWPRO`, `U7IWP`), UAP In-Wall HD (`UAPIWHD`, `UHDIW`), U6 In-Wall (`U6IW`, `UAIW6`), U6 Enterprise In-Wall (`U6ENTERPRISEIW`, `U6ENTIW`), U7 Pro Wall (`U7PROWALL`), U7 In-Wall (`UAPA6A5`, `G7IW`, `U7-IW`), U7 Pro XG Wall (`U7PROXGWALL`) | Scalable rectangular HTML device face; integrated port section is available only on models that expose switch ports |
 | Mesh column | FlexHD, U6 Mesh, U7 Mesh | Identical tall, rounded scalable enclosure for all three models, with the LED ring around the top cap |
 | Antenna mesh | UAP-Outdoor5 | Scalable narrow enclosure with external antennas |
 | AC Mesh | UAP AC Mesh | Scalable slim capsule enclosure with two long angled antennas |
@@ -472,14 +476,15 @@ Unset options use the defaults below. Model-specific settings take effect only w
 | Wall-plug mesh | U7 Mesh Wall (`UAPA6BF`) | Compact wall-plug enclosure with WiFi mesh status |
 | Device Bridge Pro Sector | UDB-Pro-Sector | Scalable tall rounded sector enclosure without a front LED |
 | Building Bridge | UBB, UBB XG | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
-| Device Bridge | UDB | Scalable tall enclosure with five vertical front status LEDs and an upper antenna connector |
-| Device Bridge IoT | UDB-IoT | Scalable compact enclosure with five vertical front status LEDs and a tall upper antenna |
-| Device Bridge Pro | UDB-Pro | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
+| Device Bridge | UDB (controller code `UACCMPOEAF`) | Scalable tall enclosure with five vertical front status LEDs and an upper antenna connector |
+| Device Bridge IoT | UDB-IoT (`UACCEA03`) | Scalable compact enclosure with five vertical front status LEDs and a tall upper antenna |
+| Device Bridge Pro | UDB-Pro (controller code `UDB`) | Scalable circular enclosure with LED status shown as an edge glow and no front LED |
 | Bridge | U-AirWire, Device Bridge Switch | Scalable directional bridge enclosure |
-| E7 | E7, U7 Enterprise, E7 Campus, E7 Campus Indoor (`UAPA6BC`) | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
+| E7 | E7, E7 Campus, E7 Campus Indoor (`UAPA6BC`) | Scalable rounded-square enclosure; LED status is rendered as an edge glow because the front has no visible LED |
 | E7 Audience | E7-Audience, E7 Audience Indoor (`UAPA6AF`) | Scalable wide rounded enclosure with a lower center connection and LED edge glow; no front LED is shown |
 | WiFi BaseStation XG | UWB-XG | Scalable wide enclosure with lower antenna connections and an LED edge glow |
 | U7 Outdoor | U7 Outdoor (`U7OUTDOOR`, `UKPW`), U7 Pro Outdoor (`U7PROOUTDOOR`) | Dedicated scalable outdoor enclosure with lower status LED |
+| 5G outdoor modem | U5G Max Outdoor (`UMBBE631`) | Uses the outdoor panel design with link status |
 | 5G Backup | UniFi 5G Backup (`UMBBE634`) | Dedicated scalable HTML device and display with signal bars, uptime, CPU, and RAM |
 
 Unknown models from the `UAP*`, `U6*`, `U7*`, `E7*`, `UWB*`, `UDB*`, `UBB*`, `UMBB*`, `UK*`, and related AP families fall back to the round AP design.
@@ -649,11 +654,94 @@ npm run build
 
 The build writes the distribution bundle to `dist/unifi-device-card.js`. Its development version includes the current commit; release workflows bake in the requested release version. Source changes belong in `src`; generated bundles are maintained by the build/release workflows.
 
+### Source code guide
+
+Start with the task you want to work on. All paths below are relative to [`src/`](src/). The [build script](build.js) bundles these modules into one JavaScript file for Home Assistant.
+
+#### Card and editor
+
+| File | What to change here |
+| --- | --- |
+| [`unifi-device-card.js`](src/unifi-device-card.js) | Home Assistant state updates, renderer selection, shared port controls, DOM updates and event handlers |
+| [`unifi-device-card-editor.js`](src/unifi-device-card-editor.js) | Editor lifecycle, device loading, draft state, focus and Home Assistant configuration events |
+| [`card-styles.js`](src/card-styles.js) | Card layout and styling, including device shapes, fonts and LED animations |
+| [`editor-styles.js`](src/editor-styles.js) | Editor layout and styling |
+| [`translations.js`](src/translations.js) | Card and editor labels, messages and language fallback |
+
+#### Visual editor
+
+When adding an option, add its field to the relevant form, connect its input in `events.js` and check how `configuration.js` saves it. Keep existing YAML settings when editing unrelated fields.
+
+| File | What to change here |
+| --- | --- |
+| [`editor/form.js`](src/editor/form.js) | Device selector, header, telemetry, UPS and outlet options |
+| [`editor/port-fields.js`](src/editor/port-fields.js) | Network and AP layout, WAN, port and LED controls |
+| [`editor/ports.js`](src/editor/ports.js) | Port choices, WAN conflicts, special port defaults and LED rates |
+| [`editor/appearance-fields.js`](src/editor/appearance-fields.js) | Font controls, color picker and appearance preview fields |
+| [`editor/colors.js`](src/editor/colors.js) | Color slots, labels and color parsing |
+| [`editor/events.js`](src/editor/events.js) | Input and button bindings after each render |
+| [`editor/configuration.js`](src/editor/configuration.js) | Merge edits with existing YAML settings and omit default values |
+| [`editor/diagnostics.js`](src/editor/diagnostics.js) | Entity warnings, missing telemetry and outlet diagnostics |
+| [`editor/html.js`](src/editor/html.js) | Escaping text and HTML attributes |
+
+#### Device rendering
+
+The card chooses a renderer based on the device type and display mode. For example, an In-Wall AP uses the access point renderer in combined mode and the network renderer in network mode.
+
+| File | What it renders |
+| --- | --- |
+| [`renderers/access-point.js`](src/renderers/access-point.js) | AP faces, status, uptime, clients, uplink and the optional integrated port section |
+| [`renderers/network.js`](src/renderers/network.js) | Switch and gateway panels, including port rows, special port placement and rotation |
+| [`renderers/ups.js`](src/renderers/ups.js) | UPS tower and rack views, front and rear panels, outlets and telemetry |
+| [`renderers/smartpower.js`](src/renderers/smartpower.js) | SmartPower strips and PDUs, outlet status and power readings |
+| [`renderers/power-common.js`](src/renderers/power-common.js) | Shared UPS and SmartPower headers, outlet counts and power summaries |
+
+#### Device discovery and data
+
+| File | What to change here |
+| --- | --- |
+| [`model-registry.js`](src/model-registry.js) | Model codes and aliases, physical port layouts, PoE output ranges and preview devices |
+| [`identity.js`](src/identity.js) | Device identity, MAC address normalization and matching |
+| [`unique-id.js`](src/unique-id.js) | Parsing UniFi device, port and outlet identifiers |
+| [`capabilities.js`](src/capabilities.js) | Features inferred from the entities Home Assistant exposes |
+| [`classify.js`](src/classify.js) | Device type detection and exclusion of WLAN services and child devices |
+| [`port-clients.js`](src/port-clients.js) | Matching clients to ports, detecting tracker changes and combining tooltip names and counts |
+| [`ups.js`](src/ups.js) | Battery, runtime and load calculations, default outlet selection and entity diagnostics |
+
+#### Shared helpers
+
+[`helpers.js`](src/helpers.js) keeps existing imports working. For new code, import directly from the module that owns the behavior.
+
+| File | Responsibility |
+| --- | --- |
+| [`helpers/registry.js`](src/helpers/registry.js) | Home Assistant WebSocket requests, shared registry cache, retries and child device grouping |
+| [`helpers/devices.js`](src/helpers/devices.js) | UniFi device discovery, editor device list, firmware and outlet entities |
+| [`helpers/device-context.js`](src/helpers/device-context.js) | Assemble and cache the layout, ports and sensors for a selected device |
+| [`helpers/entity-text.js`](src/helpers/entity-text.js) | Normalize entity names, IDs and translation metadata for matching |
+| [`helpers/entity-warnings.js`](src/helpers/entity-warnings.js) | Editor warnings for disabled and hidden entities |
+| [`helpers/telemetry.js`](src/helpers/telemetry.js) | CPU, memory, temperature and online sensor selection |
+| [`helpers/device-stats.js`](src/helpers/device-stats.js) | Uptime, client counts, device status and restart button discovery |
+| [`helpers/uplink.js`](src/helpers/uplink.js) | AP uplinks, mesh peers, MLO links and gateway speed tests |
+| [`helpers/port-discovery.js`](src/helpers/port-discovery.js) | Match entities to numbered and special ports |
+| [`helpers/port-layout.js`](src/helpers/port-layout.js) | Combine discovered ports with model layouts, apply PoE limits and select default ports |
+| [`helpers/gateway-ports.js`](src/helpers/gateway-ports.js) | WAN and WAN2 assignments and available gateway port choices |
+| [`helpers/port-status.js`](src/helpers/port-status.js) | Link detection, traffic, PoE status, media types and LED colors |
+| [`helpers/states.js`](src/helpers/states.js) | Read and format Home Assistant states, link speeds and uptime |
+| [`helpers/configuration.js`](src/helpers/configuration.js) | Validate appearance settings, port names, LAG groups and outlet options |
+
+For a missing or misplaced port, check the physical layout in `model-registry.js`, the entity mapping in `helpers/port-discovery.js` and the merged layout in `helpers/port-layout.js`. For a styling issue, check the relevant renderer and `card-styles.js`. Add regression coverage in [`tests/`](tests/).
+
+### Pull requests and releases
+
 Explicitly select `develop` as the base for working pull requests. The repository's stable default branch is used for releases; promotion pull requests from `develop` to `main` are a separate release step. CI runs the full test suite, bundle build, ESLint, HACS validation, and CodeQL. Stable and development release workflows also run tests and lint before creating their bundle and tag.
 
-In **Create Dev Release**, select `develop` under **Use workflow from** to run the current development workflow. Enter `1.0.5` (or `v1.0.5`) to prepare `v1.0.5-dev` from `develop`. For another preview, use a new version such as `1.0.5b2`, which creates `v1.0.5b2-dev` and reads the `v1.0.5` changelog section. Dev releases require that section to exist. Merge fixes into `develop` before starting the workflow; it always builds that branch, including when dispatched from another workflow ref.
+To create a preview in **Create Dev Release**, open **Run workflow**.
 
-The dev workflow rebuilds and checks the bundle version before publishing. Its release notes and workflow summary include the exact source commit and the bundle's SHA-256 checksum. Download `unifi-device-card.js` from the release's assets to test that build; existing tags are never overwritten.
+1. Select `develop` under **Use workflow from** to use the latest development workflow.
+2. Enter a version such as `1.0.5` or `1.0.5b2`. These create `v1.0.5-dev` and `v1.0.5b2-dev` respectively. Each tag must be unique.
+3. Leave **Source branch** at `develop` or enter the exact name of a trusted branch in this repository, such as `fix/353-uhdiw-ports`. The workflow runs that branch's code with write access. It rejects `main`, tags and commit IDs.
+
+The workflow reads the base changelog section (here `v1.0.5`) from the source branch and stops if it is missing. It rebuilds and verifies the bundle, commits any bundle changes to that branch and tags the resulting commit. The release notes and workflow summary include the source branch, original source commit and bundle SHA-256 checksum. Download `unifi-device-card.js` from the release assets to test the build.
 
 The **Create Release** workflow uses the repository's stable default branch, accepts `1.0.0` or `v1.0.0`, and reads that version's changelog section.
 

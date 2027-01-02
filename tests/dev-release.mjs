@@ -42,6 +42,7 @@ test("dev workflow prepares notes, builds from source and records verifiable pro
     ...process.env,
     GITHUB_ENV: envPath, GITHUB_OUTPUT: outputPath, GITHUB_STEP_SUMMARY: summaryPath,
     GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "example/card",
+    RELEASE_BRANCH: "quality/editor-#353",
     SOURCE_SHA: "0123456789abcdef0123456789abcdef01234567",
   };
   writeFileSync(join(cwd, "CHANGELOG.md"), changelog);
@@ -59,11 +60,14 @@ test("dev workflow prepares notes, builds from source and records verifiable pro
   execFileSync(process.execPath, [build], { cwd, env: buildEnv });
   const bundle = readFileSync(bundlePath);
   assert.match(bundle.toString(), /fresh-source/);
-  execFileSync(process.execPath, [script, "describe", notesPath], { cwd, env: buildEnv });
+  const log = execFileSync(process.execPath, [script, "describe", notesPath], { cwd, env: buildEnv, encoding: "utf8" });
+  assert.ok(log.includes(`${env.RELEASE_BRANCH}@${env.SOURCE_SHA}`));
   const releaseNotes = readFileSync(notesPath, "utf8");
   assert.ok(releaseNotes.startsWith(`${notes}\n`), "existing changelog and Hints content is preserved");
   assert.ok(releaseNotes.includes(`https://github.com/example/card/commit/${env.SOURCE_SHA}`));
-  assert.match(releaseNotes, /Source branch: \[`develop`\]/);
+  assert.ok(releaseNotes.includes("Source branch: [`quality/editor-#353`](<https://github.com/example/card/tree/quality/editor-%23353>)"));
+  const defaultBuild = describeDevBuild(bundle, buildEnv.VERSION, env.SOURCE_SHA, "https://github.com/example/card");
+  assert.ok(defaultBuild.markdown.includes("Source branch: [`develop`](<https://github.com/example/card/tree/develop>)"));
   assert.match(releaseNotes, /1\.0\.5b2-dev/);
   const checksum = createHash("sha256").update(readFileSync(bundlePath)).digest("hex");
   assert.ok(releaseNotes.includes(checksum), "the published checksum must match the actual bundle bytes");

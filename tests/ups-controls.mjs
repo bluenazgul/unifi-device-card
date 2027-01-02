@@ -210,7 +210,12 @@ assert.doesNotMatch(otherCard.shadowRoot.innerHTML, /<i class="active">/);
 
 // Optional confirmation runs only for off actions, including in previews.
 let confirmationCalls = 0;
-window.confirm = () => { confirmationCalls++; return false; };
+otherCard._ctx.outlet_entities[0].label = "Server $& NAS";
+window.confirm = (message) => {
+  assert.ok(message.includes("Server $& NAS"));
+  confirmationCalls++;
+  return false;
+};
 otherCard.setConfig({ ...otherCard._config, confirm_outlet_off: true });
 await otherCard._toggleUpsOutlet(1);
 assert.equal(otherCard._upsOutletState(otherCard._ctx.outlet_entities[0]), "on");

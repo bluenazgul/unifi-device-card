@@ -19,7 +19,7 @@ export function prepareDevRelease(changelog, input) {
   return { ...version, notes };
 }
 
-export function describeDevBuild(bundle, tag, sourceSha, repositoryUrl) {
+export function describeDevBuild(bundle, tag, sourceSha, repositoryUrl, sourceBranch = "develop") {
   const version = String(tag).replace(/^v/, "");
   const text = bundle.toString("utf8");
   if (!text.startsWith(`/* UniFi Device Card ${version} */\n`) ||
@@ -29,9 +29,10 @@ export function describeDevBuild(bundle, tag, sourceSha, repositoryUrl) {
   if (!/^[a-f0-9]{40}$/i.test(sourceSha)) throw new Error("A full source commit SHA is required.");
 
   const sha256 = createHash("sha256").update(bundle).digest("hex");
+  const branchPath = sourceBranch.split("/").map(encodeURIComponent).join("/");
   const markdown = `### Build provenance
 
-- Source branch: [\`develop\`](${repositoryUrl}/tree/develop)
+- Source branch: [\`${sourceBranch}\`](<${repositoryUrl}/tree/${branchPath}>)
 - Source commit: [\`${sourceSha}\`](${repositoryUrl}/commit/${sourceSha})
 - Bundle: \`unifi-device-card.js\` (version \`${version}\`)
 - SHA-256: \`${sha256}\`
@@ -55,13 +56,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!notesPath || !process.env.VERSION || !process.env.GITHUB_REPOSITORY) {
       throw new Error("Usage: dev-release.mjs describe NOTES_PATH (requires VERSION, SOURCE_SHA and GITHUB_REPOSITORY)");
     }
+    const sourceBranch = process.env.RELEASE_BRANCH || "develop";
     const { sha256, markdown } = describeDevBuild(
       readFileSync("dist/unifi-device-card.js"), process.env.VERSION, process.env.SOURCE_SHA,
-      `${process.env.GITHUB_SERVER_URL || "https://github.com"}/${process.env.GITHUB_REPOSITORY}`
+      `${process.env.GITHUB_SERVER_URL || "https://github.com"}/${process.env.GITHUB_REPOSITORY}`, sourceBranch
     );
     appendFileSync(notesPath, `\n${markdown}`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-    console.log(`Built ${process.env.VERSION} from develop@${process.env.SOURCE_SHA}; SHA-256: ${sha256}`);
+    console.log(`Built ${process.env.VERSION} from ${sourceBranch}@${process.env.SOURCE_SHA}; SHA-256: ${sha256}`);
   } else {
     throw new Error("Expected dev-release.mjs prepare or describe.");
   }
