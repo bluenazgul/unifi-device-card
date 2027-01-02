@@ -1,5 +1,28 @@
 # Changelog
 
+## [v1.0.11]
+
+### 🐛 Bug Fixes
+
+- Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
+- Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
+
+### ✨ Hints
+
+If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
+
+If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
+
+<a href="https://www.paypal.me/bluenazgul">
+  <img
+    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
+    alt="Donate with PayPal"
+    width="220"
+  />
+</a>
+
+<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
 ## [v1.0.10]
 
 ### ✨ Features
@@ -9,7 +32,6 @@
 
 ### 🐛 Bug Fixes
 
-- Map the UAP In-Wall HD (UHDIW) uplink to port 5 and keep LAN ports 1–4 visible in the card and editor even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
 - Refresh port tooltips when external clients change through a live Home Assistant states getter. Exclude trackers marked `not_home` even if they retain their switch and port attributes.
 
 ### ✨ Hints
