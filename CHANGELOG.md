@@ -18,6 +18,7 @@
 
 ### 🛠️ Code Refactoring
 
+- Verify that the card and editor ship in one standalone JavaScript file. Test existing card settings against the built release file.
 - Split registry access, device discovery, telemetry, port mapping, state formatting and configuration into dedicated modules under `src/helpers/`. Keep existing imports from `src/helpers.js` working.
 - Separate card and editor styles into `card-styles.js` and `editor-styles.js`. Share validation for port lists, sizes, opacity and LED blink speeds.
 - Move client discovery, change detection and tooltip data into `port-clients.js`. Skip client scans on cards without visible network ports and collect port diagnostics only when logging requires them.

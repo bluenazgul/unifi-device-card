@@ -32,7 +32,8 @@ const version = getVersion();
 
 console.log(`[build] Building UniFi Device Card version: ${version}`);
 
-await esbuild.build({
+const { metafile } = await esbuild.build({
+  metafile: true,
   entryPoints: ["src/unifi-device-card.js"],
   bundle: true,
   format: "esm",
@@ -45,3 +46,9 @@ await esbuild.build({
     js: `/* UniFi Device Card ${version} */`,
   },
 });
+
+// HACS and both release workflows distribute only this file.
+const outputs = Object.values(metafile.outputs);
+if (outputs.length !== 1 || outputs[0].imports.length) {
+  throw new Error("The card must build as one self-contained JavaScript file.");
+}
