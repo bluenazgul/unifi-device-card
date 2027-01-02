@@ -42,7 +42,7 @@ const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
 
-async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = []) {
+async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = [], portNumbers = [1, 2]) {
   const device = {
     id: "device", name: "Office", model_id: model, model,
     config_entry_id: "unifi", connections: [["mac", mac]],
@@ -58,7 +58,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraE
     }
   }
   const entities = [
-    ...[1, 2].flatMap((port) => [
+    ...portNumbers.flatMap((port) => [
       { entity_id: `sensor.port_${port}_link_speed`, unique_id: `port_link_speed-${mac}_${port}`, translation_key: "port_link_speed" },
       { entity_id: `sensor.port_${port}_rx`, unique_id: `port_rx-${mac}_${port}`, translation_key: "port_bandwidth_rx" },
       { entity_id: `sensor.port_${port}_poe_power`, unique_id: `poe_power-${mac}_${port}`, translation_key: "poe_power" },
@@ -91,7 +91,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraE
     "button.reboot": state("unknown", { friendly_name: "Office Gateway" }),
     "button.port_1_power_cycle": state("unknown"),
     "switch.port_1_poe": state("off"),
-    ...Object.fromEntries([1, 2].flatMap((port) => [
+    ...Object.fromEntries(portNumbers.flatMap((port) => [
       [`sensor.port_${port}_link_speed`, state("1 Gbps", { unit_of_measurement: "Gbps" })],
       [`sensor.port_${port}_rx`, state(0, { unit_of_measurement: "Mbit/s" })],
       [`sensor.port_${port}_poe_power`, state(0, { unit_of_measurement: "W" })],
@@ -1331,4 +1331,21 @@ test("font reset previews 100%, supports Back and preserves other appearance set
       assert.equal(editor._config[key], original[key]);
     }
   }
+});
+
+test("#353 UHDIW keeps LAN 1–4 when only ports 1 and 5 report data", async () => {
+  const { card } = await fixture("UHDIW", { ap_compact_view: true, dynamic_port_details: true }, false, [], [1, 5]);
+  update(card, { "sensor.port_1_link_speed": state(100, { unit_of_measurement: "Mbit/s" }), "sensor.port_5_link_speed": state(1000, { unit_of_measurement: "Mbit/s" }) });
+  const buttons = [...card.shadowRoot.querySelectorAll(".integrated-port-section .port")];
+  const keys = ["uplink", "port-1", "port-2", "port-3", "port-4"];
+  assert.deepEqual(buttons.map((button) => button.dataset.key), keys);
+  assert.ok(buttons[0].querySelector(".speed-1000"));
+  const editor = new Editor();
+  editor._hass = card._hass;
+  editor._config = card._config;
+  editor._deviceCtx = card._ctx;
+  editor._render();
+  const options = [...editor.shadowRoot.querySelectorAll("#default_uplink_port option")].slice(2);
+  assert.deepEqual(options.map((option) => option.value), keys);
+  assert.match(options[0].textContent, /Port 5/);
 });

@@ -9,6 +9,7 @@
 
 ### 🐛 Bug Fixes
 
+- Map the UAP In-Wall HD (UHDIW) uplink to port 5 and keep LAN ports 1–4 visible in the card and editor even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
 - Refresh port tooltips when external clients change through a live Home Assistant states getter. Exclude trackers marked `not_home` even if they retain their switch and port attributes.
 
 ### ✨ Hints

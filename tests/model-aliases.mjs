@@ -198,13 +198,14 @@ assert.deepEqual(
   {
     kind: "access_point",
     frontStyle: "ap-in-wall",
-    rows: [[1, 2, 3]],
-    portCount: 4,
+    rows: [[1, 2, 3, 4]],
+    portCount: 5,
+    preserveDeclaredRows: true,
     displayModel: "UAP In-Wall HD",
     theme: "white",
-    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: 4, media: "rj45" }],
+    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: 5, media: "rj45" }],
     poePortRange: [1, 1],
-    apUplinkPort: 4,
+    apUplinkPort: 5,
     supportsIntegratedPorts: true,
     modelKey: "UAPIWHD",
     rj45_odd_even: false,
@@ -213,7 +214,7 @@ assert.deepEqual(
 );
 
 const layout = getDeviceLayout(inWallHd);
-const discoveredPorts = [1, 2, 3, 4].map((port) => ({
+const discoveredPorts = [1, 2, 3, 4, 5].map((port) => ({
   key: `port-${port}`,
   port,
   label: String(port),
@@ -226,8 +227,8 @@ const mergedSpecials = mergeSpecialsWithLayout(layout, [], discoveredPorts);
 
 assert.deepEqual(
   mergedPorts.map((port) => port.port),
-  [1, 2, 3],
-  "Ports 1 through 3 must remain numbered LAN ports"
+  [1, 2, 3, 4],
+  "Ports 1 through 4 must remain numbered LAN ports"
 );
 assert.equal(mergedPorts[0].poe_switch_entity, "switch.iw_hd_data_1_poe");
 assert.equal(mergedPorts[0].poe_power_entity, "sensor.iw_hd_data_1_poe_power");
@@ -237,7 +238,7 @@ for (const port of mergedPorts.slice(1)) {
 }
 assert.equal(mergedSpecials.length, 1);
 assert.equal(mergedSpecials[0].key, "uplink");
-assert.equal(mergedSpecials[0].port, 4);
+assert.equal(mergedSpecials[0].port, 5);
 assert.equal(mergedSpecials[0].label, "Uplink / PoE-In");
 assert.equal(mergedSpecials[0].media, "rj45");
 assert.equal(mergedSpecials[0].poe_switch_entity, null);
