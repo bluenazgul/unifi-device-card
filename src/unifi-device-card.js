@@ -2144,9 +2144,9 @@ class UnifiDeviceCard extends HTMLElement {
     const tooltip = [
       slot.port_label || (isSpecial ? slot.label : `${this._t("port_label")} ${slot.label}`),
       slot.lag_group ? `LAG: ${slot.lag_group.name}` : null,
-      this._translateState(linkUp ? "connected" : "no_link"),
+      this._t(linkUp ? "connected" : "no_link"),
       linkUp ? getPortSpeedText(this._hass, slot) : null,
-      poeOn ? `${this._t("poe")}${poeStatus.power ? ` ${poeStatus.power}` : " ON"}` : null,
+      poeOn ? (poeStatus.power ? `${this._t("poe")} ${poeStatus.power}` : this._t("poe_on")) : null,
       mergedCount > 0 ? `${this._t("clients")}: ${mergedCount}` : null,
       mergedNames.length ? mergedNames.join(", ") : null,
     ].filter((v) => v && v !== "—").join(" · ");
@@ -4426,7 +4426,6 @@ class UnifiDeviceCard extends HTMLElement {
     if (!selected) return `<div class="muted">${this._escapeHtml(this._t("no_ports"))}</div>`;
 
     const linkUp = this._isPortConnected(selected);
-    const linkText = linkUp ? "connected" : "no_link";
     const speedText = getPortSpeedText(this._hass, selected);
     const poeStatus = getPoeStatus(this._hass, selected);
     const hasPoe = !!(selected.poe_switch_entity || selected.poe_power_entity || selected.power_cycle_entity);
@@ -4444,7 +4443,7 @@ class UnifiDeviceCard extends HTMLElement {
         <div class="detail-item">
           <div class="detail-label">${this._escapeHtml(this._t("link_status"))}</div>
           <div class="detail-value ${linkUp ? "online" : "offline"}">
-            ${this._escapeHtml(this._translateState(linkText) || (linkUp ? this._t("connected") : this._t("no_link")))}
+            ${this._escapeHtml(this._t(linkUp ? "connected" : "no_link"))}
           </div>
         </div>
         <div class="detail-item">

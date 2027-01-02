@@ -4,6 +4,7 @@
 
 ### 🐛 Bug Fixes
 
+- Show the translated link status in port details and tooltips instead of the internal `no_link` key.
 - Preserve literal dollar signs and special characters in port and outlet confirmation dialogs.
 - Refresh port tooltips when Home Assistant adds, replaces or removes client states in the same `hass.states` object.
 - Clear manual link-speed sensor mappings when switching devices in the editor.
@@ -13,6 +14,7 @@
 
 ### ✨ Improvements
 
+- Localize port details, controls and confirmation messages in Swedish, Danish, Norwegian, Finnish, Polish and Czech.
 - Skip external client checks on cards without visible network ports and avoid collecting unused debug data.
 - Expand automated checks for editor interactions and model aliases, enable stricter lint rules and update test dependencies.
 

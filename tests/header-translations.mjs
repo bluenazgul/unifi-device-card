@@ -51,3 +51,20 @@ for (const [language, heading] of Object.entries(headings)) {
     assert.ok(editor.shadowRoot.getElementById("show_panel_label").closest(".field").querySelector("#show_panel"));
   });
 }
+
+test("all locales retain translation keys, placeholders and localized port confirmations", () => {
+  const english = getTranslations("en");
+  const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort();
+  for (const language of Object.keys(headings)) {
+    const strings = getTranslations(language);
+    assert.deepEqual(Object.keys(strings).sort(), Object.keys(english).sort(), language);
+    for (const [key, value] of Object.entries(strings)) {
+      assert.ok(value.trim(), `${language}: empty ${key}`);
+      assert.deepEqual(placeholders(value), placeholders(english[key]), `${language}: ${key}`);
+    }
+    if (language === "en") continue;
+    for (const key of ["port_enable", "port_disable", "confirm_disable_port_title", "confirm_disable_port_message", "no_link"]) {
+      assert.notEqual(strings[key], english[key], `${language}: ${key} uses English`);
+    }
+  }
+});

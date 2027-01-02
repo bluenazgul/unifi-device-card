@@ -1497,3 +1497,16 @@ for (const model of ["USW48P", "UDMPRO"]) {
     assert.deepEqual(calls, [["switch", "toggle", { entity_id: "switch.port_1" }]]);
   });
 }
+
+test("offline port details and tooltips use the localized link label", async () => {
+  const { card } = await fixture("USW48P");
+  card._selectKey("port-1");
+  update(card, { "sensor.port_1_link_speed": state(0, { unit_of_measurement: "Mbit/s" }) });
+  for (const [language, label] of [["en", "No link"], ["de-DE", "Kein Link"], ["pl", "Brak połączenia"]]) {
+    card.hass = { ...card._hass, language };
+    const detail = card.shadowRoot.querySelector(".detail-grid .detail-value.offline");
+    assert.equal(detail.textContent.trim(), label);
+    const tooltip = card.shadowRoot.querySelector('[data-key="port-1"]').getAttribute("title");
+    assert.ok(tooltip.includes(label), tooltip);
+  }
+});
