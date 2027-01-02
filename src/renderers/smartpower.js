@@ -1,4 +1,5 @@
-import { formatState, isDynamicOutletDetailsEnabled } from "../helpers.js";
+import { isDynamicOutletDetailsEnabled } from "../helpers/configuration.js";
+import { formatState } from "../helpers/states.js";
 import { formatUpsNumber, getDefaultUpsOutlet } from "../ups.js";
 import { renderPowerHeader, renderUpsSummary } from "./power-common.js";
 

@@ -1,22 +1,24 @@
 import { EDITOR_STYLES } from "./editor-styles.js";
 import {
-  loadDeviceContext,
-  getDefaultPortCandidates,
-  getUnavailableHeaderTelemetryKeys,
-  getRelevantEntityWarningsForDevice,
-  isApPortPanelAvailable,
-  isDynamicOutletDetailsEnabled,
-  isOutletDeviceType,
-  mergePortsWithLayout,
-  loadUnifiDevices,
   clampApScale,
   clampOpacity,
   clampPortSize,
+  isDynamicOutletDetailsEnabled,
+  isOutletDeviceType,
   normalizeFontScale,
   normalizePortLedBlinkSpeed,
   normalizePositivePortNumbers,
   normalizeUpsLayout,
-} from "./helpers.js";
+} from "./helpers/configuration.js";
+import { loadDeviceContext } from "./helpers/device-context.js";
+import { loadUnifiDevices } from "./helpers/devices.js";
+import { getRelevantEntityWarningsForDevice } from "./helpers/entity-warnings.js";
+import {
+  getDefaultPortCandidates,
+  isApPortPanelAvailable,
+  mergePortsWithLayout,
+} from "./helpers/port-layout.js";
+import { getUnavailableHeaderTelemetryKeys } from "./helpers/telemetry.js";
 import { t } from "./translations.js";
 import { getUpsEntityDiagnostics, normalizeDefaultOutlet } from "./ups.js";
 

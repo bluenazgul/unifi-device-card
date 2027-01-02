@@ -1,4 +1,4 @@
-import { normalizeFontScale, normalizePortLedBlinkSpeed } from "./helpers.js";
+import { normalizeFontScale, normalizePortLedBlinkSpeed } from "./helpers/configuration.js";
 
 export function cardStyles(config) {
   const fontScale = normalizeFontScale(config.font_scale) / 100;

@@ -1,44 +1,50 @@
 import { cardStyles } from "./card-styles.js";
 import {
-  allowsPoeOutput,
   applyLagGroups,
   applyPortNames,
   clampApScale,
   clampOpacity,
   clampPortSize,
-  applyGatewayPortOverrides,
-  discoverSpecialPorts,
-  formatState,
-  formatUptimeState,
-  loadDeviceContext,
-  getDeviceTelemetry,
-  getDefaultPort,
-  getDefaultPortCandidates,
-  getExplicitPortMedia,
-  getLinkLedClass,
-  isApPortPanelAvailable,
   isDynamicOutletDetailsEnabled,
   isOutletDeviceType,
-  isUnifiPortOrOutletDevice,
+  normalizeLagGroups,
+  normalizeLinkLedColor,
+  normalizePortNames,
+  normalizePositivePortNumbers,
+  normalizeUpsLayout,
+} from "./helpers/configuration.js";
+import { loadDeviceContext } from "./helpers/device-context.js";
+import { applyGatewayPortOverrides } from "./helpers/gateway-ports.js";
+import { discoverSpecialPorts } from "./helpers/port-discovery.js";
+import {
+  allowsPoeOutput,
+  getDefaultPort,
+  getDefaultPortCandidates,
+  isApPortPanelAvailable,
+  mergePortsWithLayout,
+  mergeSpecialsWithLayout,
   resolveDisplayPort,
+  supportsDeviceLayoutModes,
+} from "./helpers/port-layout.js";
+import {
+  getExplicitPortMedia,
+  getLinkLedClass,
   getPoeStatus,
   getPortSpeedText,
   hasTraffic,
-  isUptimeTimestampState,
-  isSfpLikePort,
-  isOn,
   isPortConnected,
-  mergePortsWithLayout,
-  mergeSpecialsWithLayout,
-  normalizeLinkLedColor,
-  normalizePositivePortNumbers,
-  normalizeUpsLayout,
-  normalizeLagGroups,
-  normalizePortNames,
+  isSfpLikePort,
+} from "./helpers/port-status.js";
+import { isUnifiPortOrOutletDevice } from "./helpers/registry.js";
+import {
+  formatState,
+  formatUptimeState,
+  isOn,
+  isUptimeTimestampState,
   parseLinkSpeedMbit,
   stateObj,
-  supportsDeviceLayoutModes,
-} from "./helpers.js";
+} from "./helpers/states.js";
+import { getDeviceTelemetry } from "./helpers/telemetry.js";
 import { isUnifiWlan } from "./classify.js";
 import { buildPortClientIndex, getPortClients, hasPortClientChanges } from "./port-clients.js";
 import { t } from "./translations.js";

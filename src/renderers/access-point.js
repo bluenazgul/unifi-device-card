@@ -1,4 +1,4 @@
-import { shouldShowHybridVisualPanel } from "../helpers.js";
+import { shouldShowHybridVisualPanel } from "../helpers/port-layout.js";
 
 const SHAPED_AP_STYLES = new Set([
   "ap-mesh-column", "ap-mesh-antenna", "ap-ac-mesh", "ap-mesh-pro", "ap-outdoor-panel",

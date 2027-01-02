@@ -688,11 +688,31 @@ The card chooses a renderer based on the device type and display mode. For examp
 | [`unique-id.js`](src/unique-id.js) | Parsing UniFi device, port and outlet identifiers |
 | [`capabilities.js`](src/capabilities.js) | Features inferred from the entities Home Assistant exposes |
 | [`classify.js`](src/classify.js) | Device type detection and exclusion of WLAN services and child devices |
-| [`helpers.js`](src/helpers.js) | Registry access, device context, port and sensor mapping, PoE and link status, formatting and configuration validation |
 | [`port-clients.js`](src/port-clients.js) | Matching clients to ports, detecting tracker changes and combining tooltip names and counts |
 | [`ups.js`](src/ups.js) | Battery, runtime and load calculations, default outlet selection and entity diagnostics |
 
-For a missing or misplaced port, check the physical layout in `model-registry.js` first, then the entity mapping in `helpers.js`. For a styling issue, check the relevant renderer and `card-styles.js`. Add regression coverage in [`tests/`](tests/).
+#### Shared helpers
+
+[`helpers.js`](src/helpers.js) keeps existing imports working. For new code, import directly from the module that owns the behavior.
+
+| File | Responsibility |
+| --- | --- |
+| [`helpers/registry.js`](src/helpers/registry.js) | Home Assistant WebSocket requests, shared registry cache, retries and child device grouping |
+| [`helpers/devices.js`](src/helpers/devices.js) | UniFi device discovery, editor device list, firmware and outlet entities |
+| [`helpers/device-context.js`](src/helpers/device-context.js) | Assemble and cache the layout, ports and sensors for a selected device |
+| [`helpers/entity-text.js`](src/helpers/entity-text.js) | Normalize entity names, IDs and translation metadata for matching |
+| [`helpers/entity-warnings.js`](src/helpers/entity-warnings.js) | Editor warnings for disabled and hidden entities |
+| [`helpers/telemetry.js`](src/helpers/telemetry.js) | CPU, memory, temperature and online sensor selection |
+| [`helpers/device-stats.js`](src/helpers/device-stats.js) | Uptime, client counts, device status and restart button discovery |
+| [`helpers/uplink.js`](src/helpers/uplink.js) | AP uplinks, mesh peers, MLO links and gateway speed tests |
+| [`helpers/port-discovery.js`](src/helpers/port-discovery.js) | Match entities to numbered and special ports |
+| [`helpers/port-layout.js`](src/helpers/port-layout.js) | Combine discovered ports with model layouts, apply PoE limits and select default ports |
+| [`helpers/gateway-ports.js`](src/helpers/gateway-ports.js) | WAN and WAN2 assignments and available gateway port choices |
+| [`helpers/port-status.js`](src/helpers/port-status.js) | Link detection, traffic, PoE status, media types and LED colors |
+| [`helpers/states.js`](src/helpers/states.js) | Read and format Home Assistant states, link speeds and uptime |
+| [`helpers/configuration.js`](src/helpers/configuration.js) | Validate appearance settings, port names, LAG groups and outlet options |
+
+For a missing or misplaced port, check the physical layout in `model-registry.js`, the entity mapping in `helpers/port-discovery.js` and the merged layout in `helpers/port-layout.js`. For a styling issue, check the relevant renderer and `card-styles.js`. Add regression coverage in [`tests/`](tests/).
 
 ### Pull requests and releases
 

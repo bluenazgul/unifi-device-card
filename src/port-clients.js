@@ -1,5 +1,5 @@
 import { normalizeMac } from "./identity.js";
-import { stateObj } from "./helpers.js";
+import { stateObj } from "./helpers/states.js";
 
 const PARENT_MAC_KEYS = [
   "sw_mac", "switch_mac", "uplink_mac", "uplink_device_mac", "wired_uplink_mac",
