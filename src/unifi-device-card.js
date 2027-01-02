@@ -542,6 +542,10 @@ class UnifiDeviceCard extends HTMLElement {
     }, nextMinuteDelay || 60000);
   }
 
+  _styles() {
+    return cardStyles(this._config);
+  }
+
   _cardBgStyle() {
     const color = this._config?.background_color || "var(--card-background-color)";
     const opacity = clampOpacity(this._config?.background_opacity);
@@ -1673,7 +1677,7 @@ class UnifiDeviceCard extends HTMLElement {
         ? `${formatUpsNumber(this._hass, load.budget)} W` : formatState(this._hass, ctx[`${key}_entity`]) }))
       .filter((item) => item.value !== "—") : [];
     const headerTitle = this._title();
-    if (!this._setCardContent(`${cardStyles(this._config)}
+    if (!this._setCardContent(`${this._styles()}
       <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
@@ -1723,7 +1727,7 @@ class UnifiDeviceCard extends HTMLElement {
       || null;
     const portClientIndex = showBack && networkPorts.length ? this._buildPortClientIndex() : null;
     const ventSlots = "<span></span>".repeat(5);
-    if (!this._setCardContent(`${cardStyles(this._config)}
+    if (!this._setCardContent(`${this._styles()}
       <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
@@ -2160,7 +2164,7 @@ class UnifiDeviceCard extends HTMLElement {
 
       const escapedHeaderTitle = this._escapeHtml(headerTitle);
       const escapedSubtitle = this._escapeHtml(this._subtitle());
-      if (!this._setCardContent(`${cardStyles(this._config)}
+      if (!this._setCardContent(`${this._styles()}
         <ha-card class="ap-card ${compactApView ? "compact" : ""}" style="${this._cardBackgroundVars()}; --ap-ring-color: ${ringColor}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
           ${this._renderHeader(`
               ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
@@ -2332,7 +2336,7 @@ class UnifiDeviceCard extends HTMLElement {
 
     const escapedHeaderTitle = this._escapeHtml(headerTitle);
     const escapedSubtitle = this._escapeHtml(this._subtitle());
-    if (!this._setCardContent(`${cardStyles(this._config)}
+    if (!this._setCardContent(`${this._styles()}
       <ha-card style="${this._cardBackgroundVars()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
@@ -2389,7 +2393,7 @@ class UnifiDeviceCard extends HTMLElement {
       const title = this._title();
       const loading = this._config?.device_id && this._loading;
       const message = this._config?.device_id ? "no_data" : "select_device";
-      if (!this._setCardContent(`${cardStyles(this._config)}
+      if (!this._setCardContent(`${this._styles()}
         <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
           <div class="header">
             <div class="header-info">
