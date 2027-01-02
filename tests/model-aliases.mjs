@@ -12,10 +12,48 @@ import {
   getDeviceLayout,
   getFakeDevices,
   inferPortCountFromModel,
+  MODEL_ALIASES,
   MODEL_REGISTRY,
+  resolveExactModelKey,
   resolveModelKey,
   validateModelRegistry,
 } from "../src/model-registry.js";
+
+test("all registered models have valid layouts and resolve to their own key", () => {
+  assert.deepEqual(validateModelRegistry().filter(({ issues }) => issues.length), []);
+  for (const key of Object.keys(MODEL_REGISTRY)) {
+    assert.equal(resolveExactModelKey({ model_id: key }), key);
+    assert.equal(resolveModelKey({ model_id: key }), key);
+  }
+});
+
+test("every alias resolves directly to a registered model in either HA model field", () => {
+  for (const [alias, target] of Object.entries(MODEL_ALIASES)) {
+    assert.ok(!Object.hasOwn(MODEL_REGISTRY, alias), `${alias} shadows a registered model`);
+    assert.ok(Object.hasOwn(MODEL_REGISTRY, target), `${alias} points to ${target}`);
+    for (const field of ["model_id", "model"]) {
+      const device = { [field]: ` ${alias.toLowerCase()} `, name_by_user: "UDM Pro" };
+      const label = `${field}=${alias}`;
+      assert.equal(resolveExactModelKey(device), target, label);
+      assert.equal(resolveModelKey(device), target, label);
+      assert.equal(classifyDeviceType(device, { ports: true }), MODEL_REGISTRY[target].kind, label);
+    }
+  }
+});
+
+test("U7 product names stay distinct from legacy AC controller codes", () => {
+  const cases = [
+    ["U7LR", "U7LR"], ["U7IW", "U7IW"], ["U7PIW", "U7PROWALL"], ["G7IW", "UAPA6A5"],
+    ["UniFi U7-LR", "G7LR"], ["UniFi U7 LR", "G7LR"], ["U7‑LR", "G7LR"],
+    ["UniFi U7-IW", "UAPA6A5"], ["UniFi U7 IW", "UAPA6A5"], ["U7‑IW", "UAPA6A5"],
+  ];
+  for (const [model, key] of cases) {
+    assert.equal(resolveModelKey({ model }), key, model);
+    assert.equal(resolveExactModelKey({ model }), key, model);
+  }
+  assert.equal(resolveModelKey({ model_id: "U7IW", model: "U7-IW" }), "U7IW");
+  assert.equal(resolveModelKey({ model_id: "G7IW", model: "U7IW" }), "UAPA6A5");
+});
 
 test("UniFi Network catalogue codes and product names resolve to the approved layouts", () => {
   // Controller codes from the UniFi Network 11.0.104.0 hardware and product catalogues.
@@ -151,7 +189,11 @@ test("ambiguous controller codes use explicit product hints and preserve the leg
   assert.equal(resolveModelKey({ model: "UDMA67A" }), "UDM");
   assert.equal(resolveModelKey({ model_id: "UDMA67A", model: "UDMA67A (UDR7)" }), "UDR7");
   assert.equal(resolveModelKey({ model_id: "UDB", name_by_user: "Device Bridge Pro" }), "UDB");
-  assert.equal(resolveModelKey({ model_id: "UDB", model: "Device Bridge Pro" }), "UDBPRO");
+  for (const resolve of [resolveExactModelKey, resolveModelKey]) {
+    assert.equal(resolve({ model_id: "UDB", model: "Device Bridge Pro" }), "UDBPRO");
+    assert.equal(resolve({ model_id: "UDB", model: "UDB-Pro" }), "UDBPRO");
+    assert.equal(resolve({ model_id: "UDB", model: "Device Bridge" }), "UDB");
+  }
   assert.equal(resolveModelKey({ model_id: "UDB-Pro", model: "UDB" }), "UDBPRO");
   assert.equal(classifyDeviceType({ model: "UAPUNKNOWN", name: "Device Bridge Switch" }), "access_point");
 });

@@ -11,8 +11,8 @@ function normalizeModelKey(value) {
 function normalizeModelIdentifier(value) {
   const identifier = String(value ?? "").trim().toUpperCase();
   // The unhyphenated U7IW and U7LR are controller codes for older AC models.
-  if (/\bU7[- ]IW$/.test(identifier)) return "UAPA6A5";
-  if (identifier === "U7-LR" || identifier === "U7 LR") return "G7LR";
+  const u7Product = identifier.match(/\bU7(?:[-\u2010\u2011]|\s+)(IW|LR)$/);
+  if (u7Product) return u7Product[1] === "IW" ? "UAPA6A5" : "G7LR";
   return normalizeModelKey(identifier.replace(/\bU6\+$/, "U6PLUS"));
 }
 
@@ -1283,7 +1283,7 @@ export function validateModelRegistry() {
 }
 
 // Model codes are from the UniFi Network hardware catalogue and Ubiquiti product catalogue.
-const MODEL_ALIASES = {
+export const MODEL_ALIASES = Object.freeze({
   S224250: "US24P250",
   S224500: "US24P500",
   S248500: "US48P500",
@@ -1393,14 +1393,22 @@ const MODEL_ALIASES = {
   U7LONGRANGE: "G7LR",
   ACCESSPOINTU7LONGRANGE: "G7LR",
   UAPL6: "U6PLUS",
-};
+});
 
 function exactModelKey(candidate) {
   return MODEL_REGISTRY[candidate] ? candidate : MODEL_ALIASES[candidate] ?? null;
 }
 
+function exactModelId(modelId, product) {
+  // UDB names the original bridge as a SKU and the Pro as a controller code.
+  if (modelId === "UDB" && ["UDBPRO", "DEVICEBRIDGEPRO"].includes(normalizeModelIdentifier(product))) {
+    return "UDBPRO";
+  }
+  return exactModelKey(modelId);
+}
+
 export function resolveExactModelKey(device) {
-  return exactModelKey(normalizeModelIdentifier(device?.model_id))
+  return exactModelId(normalizeModelIdentifier(device?.model_id), device?.model)
     ?? exactModelKey(normalizeModelIdentifier(device?.model));
 }
 
@@ -1410,11 +1418,7 @@ export function resolveModelKey(device) {
     .filter(Boolean)
     .map(normalizeModelIdentifier);
 
-  // UDB names the original bridge as a SKU and the Pro as a controller code.
-  const model = normalizeModelIdentifier(device?.model);
-  if (modelId === "UDB" && ["UDBPRO", "DEVICEBRIDGEPRO"].includes(model)) return "UDBPRO";
-
-  const exactId = exactModelKey(modelId);
+  const exactId = exactModelId(modelId, device?.model);
   if (exactId) return exactId;
   if (modelId.includes("UDM67A")) return "UDMPRO";
 

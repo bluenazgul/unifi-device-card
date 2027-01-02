@@ -10,6 +10,7 @@
 - Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
 - Clear manual link-speed sensor mappings when switching devices in the editor.
 - Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
+- Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.
 
 ### ✨ Hints
 
