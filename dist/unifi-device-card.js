@@ -1,4 +1,4 @@
-/* UniFi Device Card 1.0.12dontuse-qualitytest-dev */
+/* UniFi Device Card 0.0.0-dev.323d88b */
 
 // src/helpers/entity-text.js
 function normalize(value) {
@@ -11824,7 +11824,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "1.0.12dontuse-qualitytest-dev";
+var VERSION = "0.0.0-dev.323d88b";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
