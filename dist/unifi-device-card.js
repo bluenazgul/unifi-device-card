@@ -1,4 +1,4 @@
-/* UniFi Device Card 0.0.0-dev.21a5e33 */
+/* UniFi Device Card 0.0.0-dev.48740b6 */
 
 // src/model-registry.js
 function range(start, end) {
@@ -9,7 +9,7 @@ function normalizeModelKey(value) {
 }
 function normalizeModelIdentifier(value) {
   const identifier = String(value ?? "").trim().toUpperCase();
-  if (identifier === "U7-IW" || identifier === "U7 IW") return "UAPA6A5";
+  if (/\bU7[- ]IW$/.test(identifier)) return "UAPA6A5";
   if (identifier === "U7-LR" || identifier === "U7 LR") return "G7LR";
   return normalizeModelKey(identifier.replace(/\bU6\+$/, "U6PLUS"));
 }
@@ -28,6 +28,18 @@ function apModel(displayModel, options = {}) {
     specialSlots: [],
     ...options
   };
+}
+function inWallModel(displayModel, portCount) {
+  return apModel(displayModel, {
+    frontStyle: "ap-in-wall",
+    rows: [range(1, portCount - 1)],
+    portCount,
+    preserveDeclaredRows: true,
+    poePortRange: [1, 1],
+    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: portCount, media: "rj45" }],
+    apUplinkPort: portCount,
+    supportsIntegratedPorts: true
+  });
 }
 var AP_MODEL_PREFIXES = ["UAP", "UAC", "U6", "U7", "G7", "UAL", "UAPMESH", "E7", "UWB", "UDB", "UBB", "UMBB", "UK", "UAIRWIRE", "BZ2", "U5O"];
 var SWITCH_MODEL_PREFIXES = ["UDBS", "USW", "USL", "USPM", "USXG", "USX", "USF", "US8", "USC8", "US16", "US24", "US48", "USMINI", "FLEXMINI", "USM", "ECS"];
@@ -210,17 +222,9 @@ var MODEL_REGISTRY = {
   UAPACLR: apModel("UAP AC LR"),
   UAPACPRO: apModel("UAP AC Pro", { supportsApPortPanel: true, apUplinkPort: 1 }),
   UAPIW: apModel("UniFi AP In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
-  UAPACIW: apModel("UAP AC In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
-  UAPACIWPRO: apModel("UAP AC In-Wall Pro", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
-  UAPIWHD: apModel("UAP In-Wall HD", {
-    frontStyle: "ap-in-wall",
-    rows: [range(1, 3)],
-    portCount: 4,
-    poePortRange: [1, 1],
-    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: 4, media: "rj45" }],
-    apUplinkPort: 4,
-    supportsIntegratedPorts: true
-  }),
+  UAPACIW: inWallModel("UAP AC In-Wall", 3),
+  UAPACIWPRO: inWallModel("UAP AC In-Wall Pro", 3),
+  UAPIWHD: inWallModel("UAP In-Wall HD", 5),
   UAPACM: apModel("UAP AC Mesh", { frontStyle: "ap-ac-mesh" }),
   UAPACMPRO: apModel("UAP AC Mesh Pro", { frontStyle: "ap-outdoor-panel" }),
   UAPNANOHD: apModel("UAP nanoHD"),
@@ -234,18 +238,18 @@ var MODEL_REGISTRY = {
   U6PRO: apModel("U6 Pro"),
   U6PLUS: apModel("U6+"),
   U6MESH: apModel("U6 Mesh", { frontStyle: "ap-mesh-column" }),
-  U6IW: apModel("U6 In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
+  U6IW: inWallModel("U6 In-Wall", 5),
   U6ENTERPRISE: apModel("U6 Enterprise"),
-  U6ENTERPRISEIW: apModel("U6 Enterprise In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
+  U6ENTERPRISEIW: inWallModel("U6 Enterprise In-Wall", 5),
   U6EXTENDER: apModel("U6 Extender", { frontStyle: "ap-extender" }),
   U7PRO: apModel("U7 Pro"),
   U7PROMAX: apModel("U7 Pro Max"),
   U7PROWALL: apModel("U7 Pro Wall", { frontStyle: "ap-in-wall" }),
-  U7IW: apModel("UAP AC In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
+  U7IW: inWallModel("UAP AC In-Wall", 3),
   U7LR: apModel("UAP AC LR"),
   U7MSH: apModel("UAP AC Mesh", { frontStyle: "ap-ac-mesh" }),
   G7LR: apModel("U7 LR"),
-  UAPA6A5: apModel("U7 In-Wall", { frontStyle: "ap-in-wall", supportsIntegratedPorts: true }),
+  UAPA6A5: inWallModel("U7 In-Wall", 3),
   U7MESH: apModel("U7 Mesh", { frontStyle: "ap-mesh-column" }),
   U7MESHWALL: apModel("U7 Mesh Wall", { frontStyle: "ap-u7-mesh-wall" }),
   U7INDUSTRIAL: apModel("U7 Industrial", { frontStyle: "ap-outdoor-panel" }),
@@ -1541,6 +1545,19 @@ var MODEL_ALIASES = {
   UAPACSHD: "UAPSHD",
   UAE6: "U6EXTENDER",
   UAIW6: "U6IW",
+  U6ENTIW: "U6ENTERPRISEIW",
+  UHDIW: "UAPIWHD",
+  G7IW: "UAPA6A5",
+  U7PIW: "U7PROWALL",
+  UNIFIAPACINWALL: "UAPACIW",
+  UNIFIAPACINWALLPRO: "UAPACIWPRO",
+  UNIFIAPINWALLHD: "UAPIWHD",
+  UAPACINWALL: "UAPACIW",
+  UAPACINWALLPRO: "UAPACIWPRO",
+  UAPINWALLHD: "UAPIWHD",
+  U6INWALL: "U6IW",
+  U6ENTERPRISEINWALL: "U6ENTERPRISEIW",
+  U7INWALL: "UAPA6A5",
   UAPA693: "U7LITE",
   UAPA697: "E7",
   UAPA698: "E7CAMPUS",
@@ -1662,8 +1679,8 @@ function resolveModelKey(device) {
     if (candidate.includes("UACCMPOEAF")) return "UDB";
     if (candidate.includes("UAPACPRO")) return "UAPACPRO";
     if (candidate.includes("UAPACIWPRO") || candidate.includes("UAPACINWALLPRO")) return "UAPACIWPRO";
-    if (candidate.includes("UAPACIW")) return "UAPACIW";
-    if (candidate === "UHDIW" || candidate.includes("UAPIWHD") || candidate.includes("UAPINWALLHD")) return "UAPIWHD";
+    if (candidate.includes("UAPACIW") || candidate.includes("UAPACINWALL")) return "UAPACIW";
+    if (candidate === "UHDIW" || candidate.includes("UAPIWHD") || candidate.includes("UAPINWALLHD") || candidate.includes("UNIFIAPINWALLHD")) return "UAPIWHD";
     if (candidate === "UAPIW" || candidate.includes("UNIFIAPINWALL")) return "UAPIW";
     if (candidate.includes("UAPAC")) return "UAPAC";
     if (candidate.includes("UAPNANOHD")) return "UAPNANOHD";
@@ -1695,6 +1712,7 @@ function resolveModelKey(device) {
     if (candidate.includes("UAM6")) return "U6MESH";
     if (candidate.includes("U6MESHPRO")) return "U6MESHPRO";
     if (candidate.includes("U7MP")) return "UAPACMPRO";
+    if (candidate.includes("U7IWP")) return "UAPACIWPRO";
     if (candidate.includes("U7IW")) return "U7IW";
     if (candidate.includes("U7INWALL")) return "UAPA6A5";
     if (candidate.includes("UAPA6A5")) return "UAPA6A5";
@@ -2039,13 +2057,31 @@ function inferPortCountFromModel(device) {
   if (text.includes("16")) return 16;
   return null;
 }
+function resolveInWallPorts(layout, ports) {
+  if (!ports?.length) return layout;
+  const valid = ports.filter(({ port }) => Number.isInteger(port) && port >= 1 && port <= layout.portCount);
+  const inputs = valid.filter((p) => /^PoE In \+ Data$/i.test(p.port_label));
+  const outputs = valid.filter((p) => /^PoE Out \+ Data$/i.test(p.port_label) && (p.poe_switch_entity || p.poe_power_entity || p.power_cycle_entity));
+  if (inputs.length !== 1 || outputs.length !== 1) return layout;
+  const uplink = inputs[0].port;
+  const output = outputs[0].port;
+  if (uplink === output) return layout;
+  return {
+    ...layout,
+    rows: [range(1, layout.portCount).filter((port) => port !== uplink)],
+    apUplinkPort: uplink,
+    specialSlots: [{ ...layout.specialSlots[0], port: uplink }],
+    poePortRange: [output, output]
+  };
+}
 function getDeviceLayout(device, discoveredPorts = []) {
   const modelKey = resolveModelKey(device);
   const inferredPortCount = inferPortCountFromModel(device) || (discoveredPorts.length > 0 ? Math.max(...discoveredPorts.map((p) => p.port)) : 0);
   const looksSwitchLike = modelStartsWith(device, SWITCH_MODEL_PREFIXES);
   const looksGatewayLike = modelStartsWith(device, GATEWAY_MODEL_PREFIXES);
   if (modelKey && MODEL_REGISTRY[modelKey]) {
-    return applyRj45LayoutHints({ modelKey, ...MODEL_REGISTRY[modelKey] });
+    const layout = { modelKey, ...MODEL_REGISTRY[modelKey] };
+    return applyRj45LayoutHints(layout.frontStyle === "ap-in-wall" && layout.preserveDeclaredRows ? resolveInWallPorts(layout, discoveredPorts) : layout);
   }
   if (looksGatewayLike && inferredPortCount > 0) {
     const lanPortCount = Math.max(1, inferredPortCount - 1);
@@ -3754,6 +3790,9 @@ function portHasPoe(portNumber, layout) {
   if (!r) return false;
   return portNumber >= r[0] && portNumber <= r[1];
 }
+function allowsPoeOutput(layout, portNumber) {
+  return !hasKnownPoeRange(layout) || portHasPoe(portNumber, layout);
+}
 function stripPoeEntities(port) {
   return {
     ...port,
@@ -3775,11 +3814,9 @@ function mergePortsWithLayout(layout, discoveredPorts) {
     (layout?.specialSlots || []).map((s) => s.apiPort ?? s.port)
   );
   const merged = [];
-  const hasDeclaredPoeRange = hasKnownPoeRange(layout);
   for (const portNumber of layoutPorts) {
     if (specialPortNumbers.has(portNumber)) continue;
     const discovered = byPort.get(portNumber);
-    const hasPoe = portHasPoe(portNumber, layout);
     const port = discovered || {
       key: `port-${portNumber}`,
       port: portNumber,
@@ -3796,7 +3833,7 @@ function mergePortsWithLayout(layout, discoveredPorts) {
       raw_entities: [],
       port_label: null
     };
-    merged.push(hasDeclaredPoeRange && !hasPoe ? stripPoeEntities(port) : port);
+    merged.push(allowsPoeOutput(layout, portNumber) ? port : stripPoeEntities(port));
   }
   for (const port of discoveredPorts) {
     if (!layout?.preserveDeclaredRows && !layoutPorts.includes(port.port) && !specialPortNumbers.has(port.port) && !specialApiPortNumbers.has(port.port)) {
@@ -3809,7 +3846,7 @@ function mergeSpecialsWithLayout(layout, discoveredSpecials, discoveredPorts = [
   const byKey = new Map(discoveredSpecials.map((s) => [s.key, s]));
   const byPort = new Map(discoveredPorts.map((p) => [p.port, p]));
   const layoutSpecials = layout?.specialSlots || [];
-  const applyPoeCapabilities = (slot, port) => hasKnownPoeRange(layout) && !portHasPoe(slot.port ?? port.port, layout) ? stripPoeEntities(port) : port;
+  const applyPoeCapabilities = (slot, port) => allowsPoeOutput(layout, slot.port ?? port.port) ? port : stripPoeEntities(port);
   const merged = layoutSpecials.map((slot) => {
     const discoveryPort = slot.apiPort ?? slot.port;
     if (discoveryPort != null) {
@@ -4191,9 +4228,9 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
   } else if (type === "switch" && !(layout?.rows?.length > 1)) {
     layout = applyPortsPerRowOverride(layout, 8);
   }
-  const hasMappedPorts = layout?.specialSlots?.some((slot) => slot.apiPort != null);
-  if ((layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) && (!hasMappedPorts || hasConfiguredPortsPerRow)) {
-    const portNumbers = hasMappedPorts ? layout.rows.flat() : discoveredPortsRaw.map((port) => port.port);
+  const useDeclaredRows = layout?.preserveDeclaredRows || layout?.specialSlots?.some((slot) => slot.apiPort != null);
+  if ((layout?.supportsIntegratedPorts || layout?.supportsApPortPanel) && (!useDeclaredRows || hasConfiguredPortsPerRow)) {
+    const portNumbers = useDeclaredRows ? layout.rows.flat() : discoveredPortsRaw.map((port) => port.port);
     const minimumPorts = layout?.supportsApPortPanel ? 2 : 1;
     if (portNumbers.length >= minimumPorts) {
       const portsPerRow = hasConfiguredPortsPerRow ? configuredPortsPerRow : portNumbers.length;
@@ -4204,7 +4241,7 @@ async function buildDeviceContext(hass, deviceId, cardConfig, registry) {
       layout = {
         ...layout,
         rows,
-        portCount: hasMappedPorts ? layout.portCount : Math.max(...portNumbers)
+        portCount: useDeclaredRows ? layout.portCount : Math.max(...portNumbers)
       };
     }
   }
@@ -8302,7 +8339,10 @@ var UnifiDeviceCardEditor = class extends HTMLElement {
     const showBackPanel = this._config?.show_back_panel !== false;
     const dynamicPortDetails = this._config?.dynamic_port_details === true;
     const dynamicOutletDetails = isDynamicOutletDetailsEnabled(this._config);
-    const defaultUplinkPort = this._config?.default_uplink_port || "";
+    const savedPort = this._config?.default_uplink_port || "";
+    const defaultUplinkPort = isApDevice && this._deviceCtx?.layout?.specialSlots?.some(
+      (slot) => slot.key === "uplink" && savedPort === `port-${slot.port}`
+    ) ? "uplink" : savedPort;
     const portLedBlink = this._config?.port_led_blink === true;
     const portLedBlinkRj45 = this._config?.port_led_blink_rj45 !== false;
     const portLedBlinkSfp = this._config?.port_led_blink_sfp !== false;
@@ -8811,7 +8851,7 @@ if (!customElements.get("unifi-device-card-editor")) {
 }
 
 // src/unifi-device-card.js
-var VERSION = "0.0.0-dev.21a5e33";
+var VERSION = "0.0.0-dev.48740b6";
 var DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 var LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 var CONTEXT_REFRESH_INTERVAL = 31e3;
@@ -9639,7 +9679,7 @@ var UnifiDeviceCard = class extends HTMLElement {
       ctx?.type === "gateway" ? discoverSpecialPorts(ctx.entities, ctx.layout?.interfacePorts) : [],
       discovered
     );
-    this._applyManualPortSensorOverrides(numberedRaw, specialsRaw);
+    this._applyManualPortSensorOverrides(numberedRaw, specialsRaw, ctx?.layout);
     if (ctx?.type === "gateway") {
       return applyLagGroups(applyPortNames(applyGatewayPortOverrides(
         this._config,
@@ -9738,20 +9778,24 @@ var UnifiDeviceCard = class extends HTMLElement {
     }
     return out;
   }
-  _applyManualPortSensorOverrides(numbered, specials) {
+  _applyManualPortSensorOverrides(numbered, specials, layout) {
     const overrides = this._manualPortSpeedOverrides();
     if (!overrides.size) return;
-    const allSlots = [...Array.isArray(numbered) ? numbered : [], ...Array.isArray(specials) ? specials : []];
     const overrideEntities = new Set(overrides.values());
-    for (const slot of allSlots) {
-      if (!slot || slot.speed_entity == null || !overrideEntities.has(slot.speed_entity)) continue;
-      slot.speed_entity = null;
+    for (const slots of [numbered, specials]) {
+      for (const [index, slot] of slots.entries()) {
+        if (overrides.has(slot.port)) {
+          slots[index] = { ...slot, raw_entities: [...slot.raw_entities || []] };
+        } else if (overrideEntities.has(slot.speed_entity)) {
+          slots[index] = { ...slot, speed_entity: null };
+        }
+      }
     }
+    const allSlots = [...numbered, ...specials];
     for (const [port, entityId] of overrides.entries()) {
-      const slot = allSlots.find((entry) => entry?.port === port);
+      const slot = allSlots.find((entry) => entry.port === port);
       if (!slot) continue;
       slot.speed_entity = entityId;
-      if (!Array.isArray(slot.raw_entities)) slot.raw_entities = [];
       if (!slot.raw_entities.includes(entityId)) slot.raw_entities.push(entityId);
       const derivedRx = this._deriveTelemetrySibling(entityId, "rx");
       if (derivedRx) {
@@ -9763,6 +9807,7 @@ var UnifiDeviceCard = class extends HTMLElement {
         slot.tx_entity = derivedTx;
         if (!slot.raw_entities.includes(derivedTx)) slot.raw_entities.push(derivedTx);
       }
+      if (!allowsPoeOutput(layout, port)) continue;
       const derivedPoePower = this._deriveTelemetrySibling(entityId, "poe_power");
       if (derivedPoePower) {
         slot.poe_power_entity = derivedPoePower;
