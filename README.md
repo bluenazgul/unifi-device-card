@@ -662,10 +662,26 @@ Start with the task you want to work on. All paths below are relative to [`src/`
 | File | What to change here |
 | --- | --- |
 | [`unifi-device-card.js`](src/unifi-device-card.js) | Home Assistant state updates, renderer selection, shared port controls, DOM updates and event handlers |
-| [`unifi-device-card-editor.js`](src/unifi-device-card-editor.js) | Visual editor fields, device selection, appearance previews and configuration changes |
+| [`unifi-device-card-editor.js`](src/unifi-device-card-editor.js) | Editor lifecycle, device loading, draft state, focus and Home Assistant configuration events |
 | [`card-styles.js`](src/card-styles.js) | Card layout and styling, including device shapes, fonts and LED animations |
 | [`editor-styles.js`](src/editor-styles.js) | Editor layout and styling |
 | [`translations.js`](src/translations.js) | Card and editor labels, messages and language fallback |
+
+#### Visual editor
+
+When adding an option, add its field to the relevant form, connect its input in `events.js` and check how `configuration.js` saves it. Keep existing YAML settings when editing unrelated fields.
+
+| File | What to change here |
+| --- | --- |
+| [`editor/form.js`](src/editor/form.js) | Device selector, header, telemetry, UPS and outlet options |
+| [`editor/port-fields.js`](src/editor/port-fields.js) | Network and AP layout, WAN, port and LED controls |
+| [`editor/ports.js`](src/editor/ports.js) | Port choices, WAN conflicts, special port defaults and LED rates |
+| [`editor/appearance-fields.js`](src/editor/appearance-fields.js) | Font controls, color picker and appearance preview fields |
+| [`editor/colors.js`](src/editor/colors.js) | Color slots, labels and color parsing |
+| [`editor/events.js`](src/editor/events.js) | Input and button bindings after each render |
+| [`editor/configuration.js`](src/editor/configuration.js) | Merge edits with existing YAML settings and omit default values |
+| [`editor/diagnostics.js`](src/editor/diagnostics.js) | Entity warnings, missing telemetry and outlet diagnostics |
+| [`editor/html.js`](src/editor/html.js) | Escaping text and HTML attributes |
 
 #### Device rendering
 
