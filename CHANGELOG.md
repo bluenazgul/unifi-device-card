@@ -1,5 +1,34 @@
 # Changelog
 
+## [v1.0.12]
+
+### 🐛 Bug Fixes
+
+- Clear manual link-speed sensor mappings when switching devices in the editor.
+- Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
+- Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.
+- Identify the Device Bridge Pro consistently when Home Assistant reports the shared `UDB` controller code and the Pro model name.
+
+### ✨ Improvements
+
+- Expand automated checks for editor interactions and model aliases, enable stricter lint rules and update test dependencies.
+
+### ✨ Hints
+
+If you see improvements, issues, or fixes, feel free to open an issue or create a pull request.
+
+If you like this project and want to support my work, you can donate via PayPal or buy me a coffee.
+
+<a href="https://www.paypal.me/bluenazgul">
+  <img
+    src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png"
+    alt="Donate with PayPal"
+    width="220"
+  />
+</a>
+
+<a href="https://www.buymeacoffee.com/bluenazgul" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60" ></a>
+
 ## [v1.0.11]
 
 ### 🐛 Bug Fixes
@@ -8,9 +37,6 @@
 - Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
 - Keep all LAN ports visible on AC In-Wall, AC In-Wall Pro, U6 In-Wall, U6 Enterprise In-Wall and U7 In-Wall devices. Recognize `G7IW` as U7 In-Wall and distinguish it from the legacy AC model `U7IW`.
 - Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
-- Clear manual link-speed sensor mappings when switching devices in the editor.
-- Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
-- Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.
 
 ### ✨ Hints
 
