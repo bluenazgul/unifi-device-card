@@ -2,6 +2,9 @@ import {
   allowsPoeOutput,
   applyLagGroups,
   applyPortNames,
+  clampApScale,
+  clampOpacity,
+  clampPortSize,
   applyGatewayPortOverrides,
   discoverSpecialPorts,
   formatState,
@@ -30,6 +33,7 @@ import {
   mergeSpecialsWithLayout,
   normalizeLinkLedColor,
   normalizePositivePortNumbers,
+  normalizePortLedBlinkSpeed,
   normalizeFontScale,
   normalizeUpsLayout,
   normalizeLagGroups,
@@ -559,9 +563,7 @@ class UnifiDeviceCard extends HTMLElement {
 
   _cardBgStyle() {
     const color = this._config?.background_color || "var(--card-background-color)";
-    const opacityRaw = Number.parseInt(this._config?.background_opacity, 10);
-    const opacity = Number.isFinite(opacityRaw) ? Math.min(100, Math.max(0, opacityRaw)) : 100;
-
+    const opacity = clampOpacity(this._config?.background_opacity);
     if (opacity >= 100) return color;
     return `color-mix(in srgb, ${color} ${opacity}%, transparent)`;
   }
@@ -618,15 +620,11 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _portSize() {
-    const raw = Number.parseInt(this._config?.port_size, 10);
-    if (!Number.isFinite(raw)) return 36;
-    return Math.min(52, Math.max(24, raw));
+    return clampPortSize(this._config?.port_size);
   }
 
   _apScale() {
-    const raw = Number.parseInt(this._config?.ap_scale, 10);
-    if (!Number.isFinite(raw)) return 100;
-    return Math.min(140, Math.max(25, raw));
+    return clampApScale(this._config?.ap_scale);
   }
 
   _apCompactViewEnabled() {
@@ -2067,9 +2065,7 @@ class UnifiDeviceCard extends HTMLElement {
     const mediaSpeed = mediaType === "sfp"
       ? this._config?.port_led_blink_speed_sfp
       : this._config?.port_led_blink_speed_rj45;
-    const speed = Number(mediaSpeed ?? this._config?.port_led_blink_speed);
-    if (!Number.isFinite(speed)) return 1;
-    return Math.min(1, Math.max(0.1, speed));
+    return normalizePortLedBlinkSpeed(mediaSpeed ?? this._config?.port_led_blink_speed);
   }
 
   _portLedBlinkEnabled(mediaType) {

@@ -3008,6 +3008,29 @@ export function getPortSpeedText(hass, port) {
   return s;
 }
 
+function clampInteger(value, min, max, fallback) {
+  const num = Number.parseInt(value, 10);
+  return Number.isFinite(num) ? Math.min(max, Math.max(min, num)) : fallback;
+}
+
+export function clampOpacity(value) {
+  return clampInteger(value, 0, 100, 100);
+}
+
+export function clampPortSize(value) {
+  return clampInteger(value, 24, 52, 36);
+}
+
+export function clampApScale(value) {
+  return clampInteger(value, 25, 140, 100);
+}
+
+export function normalizePortLedBlinkSpeed(value) {
+  const speed = Number(value);
+  if (!Number.isFinite(speed)) return 1;
+  return Math.min(1, Math.max(0.1, speed));
+}
+
 export function normalizeFontScale(value) {
   if (typeof value !== "number" && typeof value !== "string") return 100;
   const scale = Number(value);

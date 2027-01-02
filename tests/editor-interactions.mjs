@@ -152,3 +152,32 @@ test("editor applies custom button colors and resets just the chosen slot", asyn
   assert.equal(config().button_color, undefined);
   assert.equal(config().font_scale, 135);
 });
+
+test("appearance settings respect bounds and discard inactive custom button colors", async () => {
+  const { change } = await fixture("U6IW", {
+    ap_scale: "250", port_size: "10", background_opacity: -5,
+    port_led_blink: true, port_led_blink_speed_rj45: 0.02,
+    button_theme_style: false, button_default_color: true,
+    button_secondary_color: "#ff0000", title_color: "#123456",
+  });
+  const result = change("show_name", false);
+  assert.equal(result.ap_scale, 140);
+  assert.equal(result.port_size, 24);
+  assert.equal(result.background_opacity, 0);
+  assert.equal(result.port_led_blink_speed_rj45, 0.1);
+  assert.equal(result.button_theme_style, false);
+  assert.equal(result.button_default_color, undefined);
+  assert.equal(result.button_secondary_color, undefined);
+  assert.equal(result.title_color, "#123456");
+});
+
+test("invalid size, opacity and LED speed inputs revert to defaults", async () => {
+  const { change } = await fixture("USW48P", {
+    ap_scale: "invalid", port_size: "invalid", background_opacity: "invalid",
+    port_led_blink: true, port_led_blink_speed_sfp: "invalid",
+  });
+  const result = change("show_name", false);
+  for (const key of ["ap_scale", "port_size", "background_opacity", "port_led_blink_speed_sfp"]) {
+    assert.equal(result[key], undefined, key);
+  }
+});

@@ -9,7 +9,12 @@ import {
   isOutletDeviceType,
   mergePortsWithLayout,
   loadUnifiDevices,
+  clampApScale,
+  clampOpacity,
+  clampPortSize,
   normalizeFontScale,
+  normalizePortLedBlinkSpeed,
+  normalizePositivePortNumbers,
   normalizeUpsLayout,
 } from "./helpers.js";
 import { t } from "./translations.js";
@@ -93,34 +98,10 @@ function roleSelectionsConflict(a, aRole, b, bRole, layout) {
   return resolvedA === resolvedB;
 }
 
-function clampOpacity(value) {
-  const num = Number.parseInt(value, 10);
-  if (!Number.isFinite(num)) return 100;
-  return Math.min(100, Math.max(0, num));
-}
-
 function normalizePortsPerRow(value) {
   const num = Number.parseInt(value, 10);
   if (!Number.isFinite(num) || num < 1) return undefined;
   return Math.min(24, num);
-}
-
-function clampPortSize(value) {
-  const num = Number.parseInt(value, 10);
-  if (!Number.isFinite(num)) return 36;
-  return Math.min(52, Math.max(24, num));
-}
-
-function clampApScale(value) {
-  const num = Number.parseInt(value, 10);
-  if (!Number.isFinite(num)) return 100;
-  return Math.min(140, Math.max(25, num));
-}
-
-function normalizePortLedBlinkSpeed(value) {
-  const speed = Number(value);
-  if (!Number.isFinite(speed)) return 1;
-  return Math.min(1, Math.max(0.1, speed));
 }
 
 function portLedBlinkRate(value) {
@@ -214,16 +195,6 @@ function normalizeHexColor(value) {
   return `#${r}${r}${g}${g}${b}${b}`;
 }
 
-function normalizeSpecialPortNumbers(value) {
-  if (!Array.isArray(value)) return [];
-
-  const normalized = value
-    .map((entry) => Number(entry))
-    .filter((num) => Number.isInteger(num) && num > 0);
-
-  return Array.from(new Set(normalized)).sort((a, b) => a - b);
-}
-
 function collectLayoutPorts(layout) {
   if (!layout) return [];
   const numbered = (layout.rows || []).flat().filter((port) => Number.isInteger(port) && port > 0);
@@ -254,7 +225,7 @@ function hasExplicitSpecialPorts(config) {
 }
 
 function resolveSelectedSpecialPorts(config, layout) {
-  const configured = normalizeSpecialPortNumbers(config?.special_ports);
+  const configured = normalizePositivePortNumbers(config?.special_ports);
   if (hasExplicitSpecialPorts(config)) return configured;
   return collectDefaultSpecialPorts(layout);
 }
@@ -553,38 +524,23 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
     if (!next.name) delete next.name;
     if (!next.background_color) delete next.background_color;
-    const buttonThemeStyle = next.button_theme_style !== false;
-    if (buttonThemeStyle) {
-      delete next.button_theme_style;
-      delete next.button_default_color;
-      for (const key of ["button_color", "button_text_color", "button_secondary_color", "button_secondary_text_color", "button_border_color"]) {
-        delete next[key];
-      }
-    } else if (next.button_default_color !== false) {
-      next.button_theme_style = false;
-      delete next.button_default_color;
-      for (const key of ["button_color", "button_text_color", "button_secondary_color", "button_secondary_text_color", "button_border_color"]) {
-        delete next[key];
-      }
-    } else {
-      next.button_theme_style = false;
-      next.button_default_color = false;
-    }
-    for (const slot of COLOR_SLOTS) {
-      if (!next[slot.key]) delete next[slot.key];
+    if (next.button_theme_style !== false) delete next.button_theme_style;
+    const customButtons = next.button_theme_style === false && next.button_default_color === false;
+    if (!customButtons) delete next.button_default_color;
+    for (const { key } of COLOR_SLOTS) {
+      if (!next[key] || (!customButtons && key.startsWith("button_"))) delete next[key];
     }
     next.background_opacity = clampOpacity(next.background_opacity);
     if (next.background_opacity === 100) delete next.background_opacity;
     if (!next.wan_port || next.wan_port === "auto") delete next.wan_port;
     if (!next.wan2_port || next.wan2_port === "auto") delete next.wan2_port;
-    if (next.wan2_port === "none") next.wan2_port = "none";
     const hasManualWanSelection = !!next.wan_port || !!next.wan2_port;
     if (hasManualWanSelection) next.edit_special_ports = true;
-    next.custom_special_ports = normalizeSpecialPortNumbers(next.custom_special_ports);
+    next.custom_special_ports = normalizePositivePortNumbers(next.custom_special_ports);
     if (!next.custom_special_ports.length) delete next.custom_special_ports;
-    next.trust_link_speed_ports = normalizeSpecialPortNumbers(next.trust_link_speed_ports);
+    next.trust_link_speed_ports = normalizePositivePortNumbers(next.trust_link_speed_ports);
     if (!next.trust_link_speed_ports.length) delete next.trust_link_speed_ports;
-    next.special_ports = normalizeSpecialPortNumbers(next.special_ports);
+    next.special_ports = normalizePositivePortNumbers(next.special_ports);
     if (
       !next.special_ports.length &&
       next.edit_special_ports === true &&
@@ -951,7 +907,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const enabled = !!ev.target.checked;
     const defaults = collectDefaultSpecialPorts(this._deviceCtx?.layout);
     const hasConfiguredSpecialPorts = hasExplicitSpecialPorts(this._config);
-    const current = normalizeSpecialPortNumbers(this._config?.special_ports);
+    const current = normalizePositivePortNumbers(this._config?.special_ports);
 
     this._emitConfig({
       edit_special_ports: enabled ? true : undefined,
@@ -975,7 +931,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
       : [...current, port];
 
     this._emitConfig({
-      special_ports: normalizeSpecialPortNumbers(next),
+      special_ports: normalizePositivePortNumbers(next),
     });
   }
 
@@ -986,7 +942,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const port = Number(button.dataset.port);
     if (!Number.isInteger(port) || port < 1) return;
 
-    const current = normalizeSpecialPortNumbers(this._config?.trust_link_speed_ports);
+    const current = normalizePositivePortNumbers(this._config?.trust_link_speed_ports);
     const next = current.includes(port)
       ? current.filter((entry) => entry !== port)
       : [...current, port];
@@ -1524,7 +1480,7 @@ class UnifiDeviceCardEditor extends HTMLElement {
     const selectableSpecialPorts = Array.from(
       new Set([...collectLayoutPorts(this._deviceCtx?.layout), ...discoveredPorts])
     ).sort((a, b) => a - b);
-    const selectedTrustedLinkSpeedPorts = normalizeSpecialPortNumbers(this._config?.trust_link_speed_ports);
+    const selectedTrustedLinkSpeedPorts = normalizePositivePortNumbers(this._config?.trust_link_speed_ports);
     const selectedSpecialPorts = editSpecialPorts
       ? resolveSelectedSpecialPorts(this._config, this._deviceCtx?.layout)
       : [];
