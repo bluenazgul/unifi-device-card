@@ -32,7 +32,6 @@ const supportedModels = [
   "UAPSHD",
   "UCXG",
   "UAPA6A4",
-  "U7ENT",
   "UAPA6B1",
 ];
 
@@ -56,7 +55,7 @@ for (const model_id of supportedModels) {
   assert.deepEqual(mergePortsWithLayout({ ...layout, rows: [[1, 2]] }, twoPorts).map((port) => port.port), [1, 2]);
 }
 
-for (const model_id of ["U7PROWALL", "UAPA6A5", "U7PROXGWALL", "U7PROXG"]) {
+for (const model_id of ["U7ENT", "U7PROMAX", "U7PROWALL", "UAPA6A5", "U7PROXGWALL", "U7PROXG"]) {
   const layout = getDeviceLayout({ model_id });
   assert.equal(
     layout.supportsApPortPanel,

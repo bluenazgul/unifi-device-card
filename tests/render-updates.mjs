@@ -1278,7 +1278,7 @@ test("font scale is bounded and rounded for manual YAML settings", async () => {
   const { card } = await fixture();
   for (const [value, expected] of [[20, 0.8], ["153", 1.55], [999, 2], ["bad", 1], [null, 1]]) {
     card.setConfig({ device_id: "device", font_scale: value });
-    assert.ok(card._styles().includes(`--udc-font-scale: ${expected};`));
+    assert.ok(card.shadowRoot.querySelector("style").textContent.includes(`--udc-font-scale: ${expected};`));
   }
 });
 
@@ -1434,3 +1434,140 @@ test("clearing a manual link removes a PoE button that only the override supplie
   card.setConfig(config);
   assert.equal(toggle(), null);
 });
+
+test("external port clients stay live when HA replaces entries in the same states object", async () => {
+  const { card } = await fixture("USW48P");
+  const hass = card._hass;
+  card.hass = hass;
+  const id = "device_tracker.laptop";
+  const attrs = { sw_mac: mac, switch_port: 1, friendly_name: "Desk laptop" };
+  const refresh = () => { card.hass = hass; };
+  hass.states[id] = state("home", attrs);
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Desk laptop/);
+  hass.states[id] = state("home", { ...attrs, switch_port: 2 });
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Port 2[^"\n]*Desk laptop/);
+  hass.states[id] = state("not_home", attrs);
+  refresh();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Desk laptop/);
+  hass.states[id] = state("home", attrs);
+  refresh();
+  assert.match(card.shadowRoot.innerHTML, /Desk laptop/);
+  delete hass.states[id];
+  refresh();
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Desk laptop/);
+});
+
+test("APs without a port panel skip external client scans", async () => {
+  const { card } = await fixture("U7PRO");
+  update(card, {});
+  const states = new Proxy({
+    ...card._hass.states,
+    "device_tracker.mobile": state("home", { parent_mac: mac, friendly_name: "Mobile" }),
+  }, {
+    ownKeys() { assert.fail("An AP without ports must not enumerate all HA states"); },
+  });
+  expectRetained(card, () => { card.hass = { ...card._hass, states }; });
+});
+
+test("port clients use parent text only when no valid parent MAC is available", async () => {
+  const { card } = await fixture("USW48P");
+  update(card, {});
+  const id = "sensor.office_port_1_clients";
+  const attrs = { connected_to: "Office port 1", clients: ["Workstation"] };
+  update(card, { [id]: state(1, attrs) });
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Workstation/);
+  update(card, { [id]: state(1, { ...attrs, parent_mac: "11:22:33:44:55:66" }) });
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Workstation/);
+  update(card, { [id]: state(1, { ...attrs, connected_to: "", network_device_mac: mac }) });
+  assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Workstation/);
+});
+
+for (const model of ["USW48P", "UDMPRO"]) {
+  test(`${model}: port confirmation preserves the exact label and toggles only once`, async (t) => {
+    const name = 'Rack <A> "$&"';
+    const { card, calls } = await fixture(model, { port_name: { 1: name } });
+    card.shadowRoot.querySelector('[data-key="port-1"]').click();
+    const toggle = () => card.shadowRoot.querySelector('[data-action="toggle-port"]').click();
+    const confirm = t.mock.method(window, "confirm", () => false);
+    toggle();
+    assert.deepEqual(calls, []);
+    assert.equal(confirm.mock.calls[0].arguments[0], `Disable port?\n\nDo you really want to disable ${name}?`);
+    confirm.mock.mockImplementation(() => true);
+    toggle();
+    assert.deepEqual(calls, [["switch", "toggle", { entity_id: "switch.port_1" }]]);
+  });
+}
+
+test("offline port details and tooltips use the localized link label", async () => {
+  const { card } = await fixture("USW48P");
+  card._selectKey("port-1");
+  update(card, { "sensor.port_1_link_speed": state(0, { unit_of_measurement: "Mbit/s" }) });
+  for (const [language, label] of [["en", "No link"], ["de-DE", "Kein Link"], ["pl", "Brak połączenia"]]) {
+    card.hass = { ...card._hass, language };
+    const detail = card.shadowRoot.querySelector(".detail-grid .detail-value.offline");
+    assert.equal(detail.textContent.trim(), label);
+    const tooltip = card.shadowRoot.querySelector('[data-key="port-1"]').getAttribute("title");
+    assert.ok(tooltip.includes(label), tooltip);
+  }
+});
+
+test("port diagnostics run only when requested and report current traffic", async (t) => {
+  const { card } = await fixture("USW48P");
+  const snapshot = t.mock.method(card, "_buildPortDebugSnapshot");
+  const log = t.mock.method(card, "_log", () => {});
+  card._contextLoadedAt = 0;
+  await card._ensureLoaded();
+  assert.equal(snapshot.mock.callCount(), 0);
+
+  card.setConfig({ ...card._config, log_level: "debug" });
+  update(card, { "sensor.port_2_rx": state(12, { unit_of_measurement: "Mbit/s" }) });
+  card._contextLoadedAt = 0;
+  await card._ensureLoaded();
+  assert.equal(snapshot.mock.callCount(), 1);
+  const summary = log.mock.calls.find((call) => call.arguments[1] === "context loaded").arguments[2];
+  assert.equal(summary.ports_with_traffic, 1);
+  assert.deepEqual(summary.top_traffic, [{ port: 2, rx: 12, tx: 0 }]);
+  assert.ok(log.mock.calls.some((call) => call.arguments[1] === "port snapshot"));
+});
+
+test("changing card styles restores legacy LED timing and default fonts independently", async () => {
+  const { card } = await fixture("USW48P");
+  const styles = () => card.shadowRoot.querySelector("style").textContent;
+  const initial = styles();
+  card.setConfig({ device_id: "device", use_theme_font: true, port_led_blink_speed: 0.6, port_led_blink_speed_sfp: 0.2 });
+  assert.match(styles(), /--ha-font-family-body/);
+  assert.match(styles(), /udc-port-link-blink 0\.6s/);
+  assert.match(styles(), /udc-port-link-blink 0\.2s/);
+  card.setConfig({ device_id: "device", port_led_blink_speed: 0.6 });
+  assert.doesNotMatch(styles(), /--ha-font-family-body/);
+  assert.equal(styles().match(/udc-port-link-blink 0\.6s/g).length, 2);
+  card.setConfig({ device_id: "device" });
+  assert.equal(styles(), initial);
+});
+
+for (const model of ["U6IW", "UDR7"]) {
+  test(`${model}: switching renderers keeps the port selection and binds each action once`, async () => {
+    const { card, calls } = await fixture(model);
+    for (const [step, mode] of ["combined", "network", "ap", "combined"].entries()) {
+      card.setConfig({ ...card._config, device_layout: mode });
+      const root = card.shadowRoot;
+      assert.equal(!!root.querySelector(".ap-card"), mode !== "network", mode);
+      assert.equal(!!root.querySelector(".integrated-port-section"), mode === "combined", mode);
+      if (mode === "ap") {
+        assert.equal(root.querySelector(".port"), null);
+      } else {
+        const port = root.querySelector('[data-key="port-2"]');
+        assert.ok(port, mode);
+        if (step === 0) port.click();
+        assert.equal(card._selectedKey, "port-2");
+        assert.ok(root.querySelector('[data-key="port-2"].selected'));
+      }
+      card._render();
+      calls.length = 0;
+      root.querySelector('[data-action="reboot-device"]').click();
+      assert.deepEqual(calls, [["button", "press", { entity_id: "button.reboot" }]]);
+    }
+  });
+}

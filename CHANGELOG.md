@@ -1,6 +1,12 @@
 # Changelog
 
-## [v1.0.11]
+## [v1.0.20]
+
+### 🥂 Happy New Year 2027! Thank you for all the support, issues, and PRs.
+
+### ✨ Features
+
+- This release already includes new features and compatibility for new Unifi Sensors comming in **Home Assistant 2027.1**.
 
 ### 🐛 Bug Fixes
 
@@ -8,6 +14,32 @@
 - Fix the UAP In-Wall HD (UHDIW) layout in the card and editor. Port 5 is the PoE input and uplink. LAN ports 1–4 remain visible even when Home Assistant reports only active ports ([#353](https://github.com/bluenazgul/unifi-device-card/issues/353)).
 - Keep all LAN ports visible on AC In-Wall, AC In-Wall Pro, U6 In-Wall, U6 Enterprise In-Wall and U7 In-Wall devices. Recognize `G7IW` as U7 In-Wall and distinguish it from the legacy AC model `U7IW`.
 - Respect each model’s declared PoE output range when mapping link speed sensors manually. On the UAP In-Wall HD, only LAN 1 supports PoE passthrough.
+- Show the translated link status in port details and tooltips instead of the internal `no_link` key.
+- Preserve literal dollar signs and special characters in port and outlet confirmation dialogs.
+- Refresh port tooltips when Home Assistant adds, replaces or removes client states in the same `hass.states` object.
+- Clear manual link-speed sensor mappings when switching devices in the editor.
+- Prevent WAN and WAN2 from sharing a physical port when combining automatic and manual selections in the editor.
+- Recognize prefixed U7-LR names and non-breaking hyphens in U7-LR and U7-IW without confusing them with older AC models.
+- Recognize Device Bridge Pro from the UniFi controller code `UDB`, the original Device Bridge from `UACCMPOEAF` and Device Bridge IoT from `UACCEA03`. Preserve the original `fake:UDB` preview.
+- Map `U7ENT` to U7 Pro Max and distinguish Flex Mini 2.5G from Flex Mini. Recognize additional UniFi short names for access points, switches, gateways and UPS devices.
+- Consolidate duplicate device previews while retaining saved preview IDs. Distinguish the US 8 60W and the USW Industrial hardware revisions in the editor.
+
+### ✨ Improvements
+
+- Show the U5G Max Outdoor (`UMBBE631`) with the outdoor panel design and link status.
+- Localize port details, controls and confirmation messages in Swedish, Danish, Norwegian, Finnish, Polish and Czech.
+
+### 🛠️ Code Refactoring
+
+- Split visual editor forms, event bindings, configuration handling, port choices, color helpers and diagnostics into modules under `src/editor/`. Keep the existing editor entry point and YAML options.
+- Verify that the card and editor ship in one standalone JavaScript file. Test existing card settings against the built release file.
+- Split registry access, device discovery, telemetry, port mapping, state formatting and configuration into dedicated modules under `src/helpers/`. Keep existing imports from `src/helpers.js` working.
+- Separate card and editor styles into `card-styles.js` and `editor-styles.js`. Share validation for port lists, sizes, opacity and LED blink speeds.
+- Move client discovery, change detection and tooltip data into `port-clients.js`. Skip client scans on cards without visible network ports and collect port diagnostics only when logging requires them.
+- Split device rendering into modules under `src/renderers/`. Switches and gateways share the network renderer. Access points, UPS and SmartPower devices have dedicated renderers, with shared power summaries and outlet counts for UPS and SmartPower.
+- Reuse port rows, details and controls across layouts. Centralize DOM updates and event binding in the card so retained controls keep a single handler.
+- Consolidate model identifier resolution and check all registered model aliases. Extend regression tests for editor interactions, layout changes, live client updates and translation placeholders.
+- Enable the recommended ESLint rules, remove unused code and update the HTML parser used by the test environment.
 
 ### ✨ Hints
 
