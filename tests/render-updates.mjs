@@ -1481,3 +1481,19 @@ test("port clients use parent text only when no valid parent MAC is available", 
   update(card, { [id]: state(1, { ...attrs, connected_to: "", network_device_mac: mac }) });
   assert.match(card.shadowRoot.innerHTML, /Port 1[^"\n]*Workstation/);
 });
+
+for (const model of ["USW48P", "UDMPRO"]) {
+  test(`${model}: port confirmation preserves the exact label and toggles only once`, async (t) => {
+    const name = 'Rack <A> "$&"';
+    const { card, calls } = await fixture(model, { port_name: { 1: name } });
+    card.shadowRoot.querySelector('[data-key="port-1"]').click();
+    const toggle = () => card.shadowRoot.querySelector('[data-action="toggle-port"]').click();
+    const confirm = t.mock.method(window, "confirm", () => false);
+    toggle();
+    assert.deepEqual(calls, []);
+    assert.equal(confirm.mock.calls[0].arguments[0], `Disable port?\n\nDo you really want to disable ${name}?`);
+    confirm.mock.mockImplementation(() => true);
+    toggle();
+    assert.deepEqual(calls, [["switch", "toggle", { entity_id: "switch.port_1" }]]);
+  });
+}

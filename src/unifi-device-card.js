@@ -157,7 +157,21 @@ class UnifiDeviceCard extends HTMLElement {
     return Number.isFinite(n) ? n : null;
   }
 
-  _buildPortDebugSnapshot(ctx) {
+  _logDeviceContext(ctx, slotData) {
+    const portSnapshot = this._buildPortDebugSnapshot(ctx, slotData);
+    this._log("info", "context loaded", {
+      type: ctx?.type || null,
+      model: ctx?.model || null,
+      identity_mac: ctx?.identity?.primary_mac || null,
+      ...(portSnapshot.summary || {}),
+      top_traffic: portSnapshot.top_traffic || [],
+    });
+    if (this._shouldLog("debug") && portSnapshot.ports?.length) {
+      this._log("debug", "port snapshot", portSnapshot.ports);
+    }
+  }
+
+  _buildPortDebugSnapshot(ctx, slotData) {
     if (!ctx || (ctx.type !== "switch" && ctx.type !== "gateway")) {
       return {
         summary: null,
@@ -165,7 +179,6 @@ class UnifiDeviceCard extends HTMLElement {
       };
     }
 
-    const slotData = this._buildSlotData(ctx);
     const ports = [...(slotData?.specials || []), ...(slotData?.numbered || [])]
       .filter((slot) => Number.isInteger(slot?.port))
       .sort((a, b) => a.port - b.port);
@@ -553,11 +566,9 @@ class UnifiDeviceCard extends HTMLElement {
     return `color-mix(in srgb, ${color} ${opacity}%, transparent)`;
   }
 
-  _cardChromeBgStyle() {
-    if (this._ctx?.type === "switch" || this._ctx?.type === "gateway") {
-      return this._cardBgStyle();
-    }
-    return this._cardBgStyle();
+  _cardBackgroundVars() {
+    const color = this._cardBgStyle();
+    return `--udc-card-bg: ${color}; --udc-chrome-bg: ${color}`;
   }
 
   _customColorVars() {
@@ -1505,19 +1516,8 @@ class UnifiDeviceCard extends HTMLElement {
       this._refreshTelemetrySelection();
       this._loadedDeviceId = currentId;
       this._contextLoadedAt = Date.now();
-      const portSnapshot = this._buildPortDebugSnapshot(ctx);
-      this._log("info", "context loaded", {
-        type: ctx?.type || null,
-        model: ctx?.model || null,
-        identity_mac: ctx?.identity?.primary_mac || null,
-        ...(portSnapshot.summary || {}),
-        top_traffic: portSnapshot.top_traffic || [],
-      });
-      if (this._shouldLog("debug") && portSnapshot.ports?.length) {
-        this._log("debug", "port snapshot", portSnapshot.ports);
-      }
-
       const slotData = this._buildSlotData(ctx);
+      if (this._shouldLog("info")) this._logDeviceContext(ctx, slotData);
       const displaySlots = this._applySpecialPortSelection(slotData.specials, slotData.numbered);
       const outlets = isOutletDeviceType(ctx?.type) ? ctx.outlet_entities || [] : [];
       const available = [
@@ -1784,7 +1784,7 @@ class UnifiDeviceCard extends HTMLElement {
     const state = this._upsOutletState(outlet);
     if (!state) return;
     if (state === "on" && this._config?.confirm_outlet_off === true &&
-        !window.confirm(this._t("ups_confirm_outlet_off").replace("{outlet}", outlet.label))) return;
+        !window.confirm(this._t("ups_confirm_outlet_off").replace("{outlet}", () => outlet.label))) return;
     this._outletErrors.delete(index);
     if (this._ctx?.fake_device === true) {
       this._fakeOutletStates.set(index, state === "on" ? "off" : "on");
@@ -1909,7 +1909,7 @@ class UnifiDeviceCard extends HTMLElement {
       .filter((item) => item.value !== "—") : [];
     const headerTitle = this._title();
     if (!this._setCardContent(`${this._styles()}
-      <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-chrome-bg: ${this._cardChromeBgStyle()}${this._customColorVars()}">
+      <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
             ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${this._escapeHtml(this._subtitle())}</div>` : ""}`, `
@@ -1959,7 +1959,7 @@ class UnifiDeviceCard extends HTMLElement {
     const portClientIndex = showBack && networkPorts.length ? this._buildPortClientIndex() : null;
     const ventSlots = "<span></span>".repeat(5);
     if (!this._setCardContent(`${this._styles()}
-      <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-chrome-bg: ${this._cardChromeBgStyle()}${this._customColorVars()}">
+      <ha-card style="${this._cardBackgroundVars()}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${this._escapeHtml(headerTitle)}</div>` : ""}
             ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${this._escapeHtml(this._subtitle())}</div>` : ""}`, `
@@ -2063,16 +2063,6 @@ class UnifiDeviceCard extends HTMLElement {
     return onlineTokens.some((token) => raw === token || raw.includes(token));
   }
 
-  _speedValueMbit(port) {
-    return parseLinkSpeedMbit(this._hass, port?.speed_entity);
-  }
-
-  _linkLedClass(port) {
-    const connected = this._isPortConnected(port);
-    const speed = this._speedValueMbit(port);
-    return getLinkLedClass(speed, connected);
-  }
-
   _portLedBlinkSpeed(mediaType) {
     const mediaSpeed = mediaType === "sfp"
       ? this._config?.port_led_blink_speed_sfp
@@ -2087,11 +2077,6 @@ class UnifiDeviceCard extends HTMLElement {
     return mediaType === "sfp"
       ? this._config?.port_led_blink_sfp !== false
       : this._config?.port_led_blink_rj45 !== false;
-  }
-
-  _poeLedClass(port) {
-    const poe = getPoeStatus(this._hass, port);
-    return poe.active ? "orange" : "off";
   }
 
   _portMediaType(slot) {
@@ -2183,8 +2168,8 @@ class UnifiDeviceCard extends HTMLElement {
       this._portLedBlinkEnabled(isSfp ? "sfp" : "rj45") ? "blink-link-led" : "",
     ].filter(Boolean).join(" ");
 
-    const poeLed = this._poeLedClass(slot);
-    const linkLed = this._linkLedClass(slot);
+    const poeLed = poeOn ? "orange" : "off";
+    const linkLed = getLinkLedClass(parseLinkSpeedMbit(this._hass, slot.speed_entity), linkUp);
 
     const housing = isSfp
       ? `
@@ -4509,6 +4494,19 @@ class UnifiDeviceCard extends HTMLElement {
       </div>`;
   }
 
+  _renderPortRows(rows, numbered, selectedKey, portClientIndex, { oddEvenRows, sideSpecials } = {}) {
+    const byPort = new Map(numbered.map((slot) => [slot.port, slot]));
+    return rows.map((ports, index) => {
+      const topRow = oddEvenRows && index % 2 === 0;
+      const render = (slot) => this._renderPortButton(slot, selectedKey, portClientIndex, topRow);
+      const items = ports.map((port) => byPort.get(port)).filter(Boolean).map(render).join("");
+      const sideItems = (sideSpecials?.get(index) || []).map(render).join("");
+      if (!items && !sideItems) return "";
+      const side = sideItems ? `<div class="port-row-side">${sideItems}</div>` : "";
+      return `<div class="port-row" style="--udc-cols: ${Math.max(1, ports.length)};">${items}${side}</div>`;
+    }).join("");
+  }
+
   _renderIntegratedPortSection(ctx) {
     if (!this._integratedPortsEnabled(ctx) || !ctx?.numberedPorts?.length) return "";
 
@@ -4528,14 +4526,7 @@ class UnifiDeviceCard extends HTMLElement {
       ? `<div class="special-row">${specials.map((slot) => this._renderPortButton(slot, selected?.key, portClientIndex)).join("")}</div>`
       : "";
     const rows = this._buildEffectiveRows(ctx, visibleNumbered);
-    const layoutRows = rows.map((rowPorts) => {
-      const items = rowPorts
-        .map((portNumber) => numbered.find((p) => p.port === portNumber))
-        .filter(Boolean)
-        .map((slot) => this._renderPortButton(slot, selected?.key, portClientIndex))
-        .join("");
-      return items ? `<div class="port-row" style="--udc-cols: ${Math.max(1, rowPorts.length)};">${items}</div>` : "";
-    }).filter(Boolean).join("");
+    const layoutRows = this._renderPortRows(rows, visibleNumbered, selected?.key, portClientIndex);
 
     return `
       <div class="integrated-port-section">
@@ -4555,7 +4546,7 @@ class UnifiDeviceCard extends HTMLElement {
         const target = e.currentTarget;
         if (target.dataset.confirmDisable === "true") {
           const portName = target.dataset.portName || this._t("port_label");
-          const message = `${this._t("confirm_disable_port_title")}\n\n${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
+          const message = `${this._t("confirm_disable_port_title")}\n\n${this._t("confirm_disable_port_message").replace("{port}", () => portName)}`;
           if (!window.confirm(message)) return;
         }
         this._toggleEntity(target.dataset.entity);
@@ -4569,7 +4560,6 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _renderPanelAndDetail() {
-    this._portClientStates = null;
     if (this._ctx?.type === "power_distribution") {
       this._renderPowerCard(this._ctx);
       return;
@@ -4626,7 +4616,7 @@ class UnifiDeviceCard extends HTMLElement {
       const escapedHeaderTitle = this._escapeHtml(headerTitle);
       const escapedSubtitle = this._escapeHtml(this._subtitle());
       if (!this._setCardContent(`${this._styles()}
-        <ha-card class="ap-card ${compactApView ? "compact" : ""}" style="--udc-card-bg: ${this._cardBgStyle()}; --udc-chrome-bg: ${this._cardChromeBgStyle()}; --ap-ring-color: ${ringColor}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
+        <ha-card class="ap-card ${compactApView ? "compact" : ""}" style="${this._cardBackgroundVars()}; --ap-ring-color: ${ringColor}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
           ${this._renderHeader(`
               ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
               ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${escapedSubtitle}</div>` : ""}
@@ -4720,7 +4710,10 @@ class UnifiDeviceCard extends HTMLElement {
       return;
     }
 
-    const ctx = this._ctx;
+    this._renderNetworkCard(this._ctx);
+  }
+
+  _renderNetworkCard(ctx) {
     const slotData = this._buildSlotData(ctx);
     const { specials: allSpecials, numbered: normalizedNumbered } = this._applySpecialPortSelection(
       slotData.specials,
@@ -4781,100 +4774,13 @@ class UnifiDeviceCard extends HTMLElement {
       ? `<div class="special-row">${topSpecials.map((s) => this._renderPortButton(s, selected?.key, portClientIndex)).join("")}</div>`
       : "";
 
-    const layoutRows = effectiveRows
-      .map((rowPorts, rowIndex) => {
-        const oddEvenTopRow = oddEvenRows && rowIndex % 2 === 0;
-        const items = rowPorts
-          .map((portNumber) => visibleNumbered.find((p) => p.port === portNumber))
-          .filter(Boolean)
-          .map((slot) => this._renderPortButton(slot, selected?.key, portClientIndex, oddEvenTopRow))
-          .join("");
-
-        const sideItems = (sideSpecials.get(rowIndex) || [])
-          .map((slot) => this._renderPortButton(slot, selected?.key, portClientIndex, oddEvenTopRow))
-          .join("");
-        const side = sideItems ? `<div class="port-row-side">${sideItems}</div>` : "";
-
-        const cols = Math.max(1, rowPorts.length);
-        return items || side
-          ? `<div class="port-row" style="--udc-cols: ${cols};">${items}${side}</div>`
-          : "";
-      })
-      .filter(Boolean);
-
-    const panelRowsHtml = layoutRows.join("");
+    const panelRowsHtml = this._renderPortRows(effectiveRows, visibleNumbered, selected?.key, portClientIndex, {
+      oddEvenRows, sideSpecials,
+    });
     const panelPortsHtml = reverseFrontpanel
       ? `${panelRowsHtml}${specialRow}`
       : `${specialRow}${panelRowsHtml}`;
     const panelContentHtml = panelPortsHtml || `<div class="muted" style="padding:8px 0">${this._escapeHtml(this._t("no_ports"))}</div>`;
-
-    let detail = `<div class="muted">${this._escapeHtml(this._t("no_ports"))}</div>`;
-
-    if (selected) {
-      const linkUp = this._isPortConnected(selected);
-      const linkText = linkUp ? "connected" : "no_link";
-      const speedText = getPortSpeedText(this._hass, selected);
-      const poeStatus = getPoeStatus(this._hass, selected);
-      const hasPoe = !!(selected.poe_switch_entity || selected.poe_power_entity || selected.power_cycle_entity);
-      const poeOn = poeStatus.active;
-      const poePower = selected.poe_power_entity ? formatState(this._hass, selected.poe_power_entity) : "—";
-      const rxVal = selected.rx_entity ? formatState(this._hass, selected.rx_entity) : null;
-      const txVal = selected.tx_entity ? formatState(this._hass, selected.tx_entity) : null;
-
-      const portTitle = selected.port_label
-        || (selected.kind === "special" ? selected.label : `${this._t("port_label")} ${selected.label}`);
-
-      detail = `
-        <div class="detail-title">${this._escapeHtml(portTitle)}${selected.lag_group ? ` <span class="detail-lag-badge">LAG · ${this._escapeHtml(selected.lag_group.name)}</span>` : ""}</div>
-        <div class="detail-grid">
-          <div class="detail-item">
-            <div class="detail-label">${this._escapeHtml(this._t("link_status"))}</div>
-            <div class="detail-value ${linkUp ? "online" : "offline"}">
-              ${this._escapeHtml(this._translateState(linkText) || (linkUp ? this._t("connected") : this._t("no_link")))}
-            </div>
-          </div>
-          <div class="detail-item">
-            <div class="detail-label">${this._escapeHtml(this._t("speed"))}</div>
-            <div class="detail-value">${this._escapeHtml(speedText || "—")}</div>
-          </div>
-          ${hasPoe ? `
-          <div class="detail-item">
-            <div class="detail-label">${this._escapeHtml(this._t("poe"))}</div>
-            <div class="detail-value ${poeOn ? "online" : "offline"}">
-              ${this._escapeHtml(poeOn ? this._t("state_on") : this._t("state_off"))}
-            </div>
-          </div>
-          <div class="detail-item">
-            <div class="detail-label">${this._escapeHtml(this._t("poe_power"))}</div>
-            <div class="detail-value">${this._escapeHtml(poePower || "—")}</div>
-          </div>` : ""}
-          ${rxVal != null ? `
-          <div class="detail-item">
-            <div class="detail-label">RX</div>
-            <div class="detail-value">${this._escapeHtml(rxVal)}</div>
-          </div>` : ""}
-          ${txVal != null ? `
-          <div class="detail-item">
-            <div class="detail-label">TX</div>
-            <div class="detail-value">${this._escapeHtml(txVal)}</div>
-          </div>` : ""}
-        </div>
-        <div class="actions">
-          ${selected.port_switch_entity ? (() => {
-            const enabled = isOn(this._hass, selected.port_switch_entity);
-            const confirmDisableAttr = enabled ? ` data-confirm-disable="true" data-port-name="${this._escapeAttr(portTitle)}"` : "";
-            return `<button class="action-btn secondary" data-action="toggle-port" data-entity="${this._escapeAttr(selected.port_switch_entity)}"${confirmDisableAttr}>
-              ${this._escapeHtml(enabled ? this._t("port_disable") : this._t("port_enable"))}
-            </button>`;
-          })() : ""}
-          ${selected.poe_switch_entity ? `<button class="action-btn primary${poeOn ? "" : " dimmed"}" data-action="toggle-poe" data-entity="${this._escapeAttr(selected.poe_switch_entity)}">
-            ⚡ ${this._escapeHtml(this._t("poe"))}
-          </button>` : ""}
-          ${selected.power_cycle_entity ? `<button class="action-btn secondary" data-action="power-cycle" data-entity="${this._escapeAttr(selected.power_cycle_entity)}">
-            ↺ ${this._escapeHtml(this._t("power_cycle"))}
-          </button>` : ""}
-        </div>`;
-    }
 
     const headerTitle = this._title();
     const headerMetrics = this._headerMetrics();
@@ -4882,7 +4788,7 @@ class UnifiDeviceCard extends HTMLElement {
     const escapedHeaderTitle = this._escapeHtml(headerTitle);
     const escapedSubtitle = this._escapeHtml(this._subtitle());
     if (!this._setCardContent(`${this._styles()}
-      <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-chrome-bg: ${this._cardChromeBgStyle()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
+      <ha-card style="${this._cardBackgroundVars()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
         ${this._renderHeader(`
             ${headerTitle ? `<div class="title">${escapedHeaderTitle}</div>` : ""}
             ${this._config?.show_header !== false ? `<div class="subtitle device-link" data-action="open-device" role="link" tabindex="0">${escapedSubtitle}</div>` : ""}
@@ -4896,33 +4802,11 @@ class UnifiDeviceCard extends HTMLElement {
         </div>
 
         ${this._renderNetworkMetrics()}
-        ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${detail}</div>` : ""}
+        ${selected || this._config?.dynamic_port_details !== true ? `<div class="section">${this._renderPortDetail(selected)}</div>` : ""}
       </ha-card>`, headerMetrics)) return;
 
-    this.shadowRoot.querySelectorAll(".port")
-      .forEach((btn) => btn.addEventListener("click", () => this._selectKey(btn.dataset.key)));
-
+    this._attachPortActionHandlers();
     this._attachDeviceLinkHandler();
-
-    this.shadowRoot.querySelector("[data-action='toggle-port']")
-      ?.addEventListener("click", (e) => {
-        const target = e.currentTarget;
-        if (target.dataset.confirmDisable === "true") {
-          const portName = target.dataset.portName || this._t("port_label");
-          const message = `${this._t("confirm_disable_port_title")}\n\n${this._t("confirm_disable_port_message").replace("{port}", portName)}`;
-          if (!window.confirm(message)) return;
-        }
-        this._toggleEntity(target.dataset.entity);
-      });
-
-    this.shadowRoot.querySelector("[data-action='toggle-poe']")
-      ?.addEventListener("click", (e) => this._toggleEntity(e.currentTarget.dataset.entity));
-
-    this.shadowRoot.querySelector("[data-action='power-cycle']")
-      ?.addEventListener("click", (e) => this._pressButton(e.currentTarget.dataset.entity, "power_cycle"));
-
-    this.shadowRoot.querySelector("[data-action='reboot-device']")
-      ?.addEventListener("click", () => this._pressButton(this._ctx?.reboot_entity, "reboot"));
   }
 
   _renderHeader(info, actions, actionsClass = "header-actions") {
@@ -4953,56 +4837,26 @@ class UnifiDeviceCard extends HTMLElement {
   }
 
   _render() {
-    const title = this._title();
-    const escapedTitle = this._escapeHtml(title);
-    const escapedSubtitle = this._escapeHtml(this._subtitle());
-
-    if (!this._config?.device_id) {
+    this._portClientStates = null;
+    if (this._config?.device_id && this._ctx) {
+      this._renderPanelAndDetail();
+    } else {
+      const title = this._title();
+      const loading = this._config?.device_id && this._loading;
+      const message = this._config?.device_id ? "no_data" : "select_device";
       if (!this._setCardContent(`${this._styles()}
         <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
           <div class="header">
             <div class="header-info">
-              ${title ? `<div class="title">${escapedTitle}</div>` : ""}
-              <div class="subtitle">${escapedSubtitle}</div>
+              ${title ? `<div class="title">${this._escapeHtml(title)}</div>` : ""}
+              <div class="subtitle">${this._escapeHtml(this._subtitle())}</div>
             </div>
           </div>
-          <div class="empty-state">${this._escapeHtml(this._t("select_device"))}</div>
+          ${loading
+            ? `<div class="loading-state"><div class="spinner"></div>${this._escapeHtml(this._t("loading"))}</div>`
+            : `<div class="empty-state">${this._escapeHtml(this._t(message))}</div>`}
         </ha-card>`)) return;
-      this._finalizeRender();
-      return;
     }
-
-    if (this._loading && !this._ctx) {
-      if (!this._setCardContent(`${this._styles()}
-        <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
-          <div class="header">
-            <div class="header-info">
-              ${title ? `<div class="title">${escapedTitle}</div>` : ""}
-              <div class="subtitle">${escapedSubtitle}</div>
-            </div>
-          </div>
-          <div class="loading-state"><div class="spinner"></div>${this._escapeHtml(this._t("loading"))}</div>
-        </ha-card>`)) return;
-      this._finalizeRender();
-      return;
-    }
-
-    if (!this._ctx) {
-      if (!this._setCardContent(`${this._styles()}
-        <ha-card style="--udc-card-bg: ${this._cardBgStyle()}; --udc-port-size: ${this._effectivePortSize()}px; --udc-ap-scale: ${this._apScale() / 100}${this._customColorVars()}">
-          <div class="header">
-            <div class="header-info">
-              ${title ? `<div class="title">${escapedTitle}</div>` : ""}
-              <div class="subtitle">${escapedSubtitle}</div>
-            </div>
-          </div>
-          <div class="empty-state">${this._escapeHtml(this._t("no_data"))}</div>
-        </ha-card>`)) return;
-      this._finalizeRender();
-      return;
-    }
-
-    this._renderPanelAndDetail();
     this._finalizeRender();
   }
 }
