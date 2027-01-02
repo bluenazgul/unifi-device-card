@@ -79,11 +79,11 @@ function buildGatewayRoleOptions(layout, tFn, { includeNone = false } = {}) {
 function resolveSelectionForConflict(value, roleKey, layout) {
   const normalized = String(value || "auto");
   if (normalized === "none") return "none";
-  if (normalized !== "auto") return normalized;
-
-  const defaultSlot = (layout?.specialSlots || []).find((slot) => slot.key === roleKey);
-  if (!defaultSlot) return roleKey === "wan2" ? "none" : "auto";
-  return defaultSlot.port != null ? `port_${defaultSlot.port}` : defaultSlot.key;
+  const key = normalized === "auto" ? roleKey : normalized;
+  const slot = layout?.specialSlots?.find((item) => item.key === key);
+  if (slot?.port != null) return `port_${slot.port}`;
+  if (!slot && normalized === "auto" && roleKey === "wan2") return "none";
+  return key;
 }
 
 function roleSelectionsConflict(a, aRole, b, bRole, layout) {
@@ -541,6 +541,12 @@ class UnifiDeviceCardEditor extends HTMLElement {
 
   _emitConfig(partial) {
     const next = { ...this._config, ...partial };
+    // Manual link-speed sensors can also select PoE controls on the previous device.
+    if (this._config?.device_id && next.device_id !== this._config.device_id) {
+      for (const key of Object.keys(next)) {
+        if (/^port_\d+$/i.test(key)) delete next[key];
+      }
+    }
     const hadExplicitSpecialPorts = hasExplicitSpecialPorts(this._config);
     const hasIncomingSpecialPorts = hasExplicitSpecialPorts(partial);
     const keepExplicitSpecialPorts = hasIncomingSpecialPorts || hadExplicitSpecialPorts;
@@ -1150,8 +1156,6 @@ class UnifiDeviceCardEditor extends HTMLElement {
           ${wan2Options
             .map((opt) => {
               const disabled =
-                opt.value !== "auto" &&
-                opt.value !== "none" &&
                 roleSelectionsConflict(selectedWan, "wan", opt.value, "wan2", layout);
 
               return `<option value="${escapeAttr(opt.value)}" ${opt.value === selectedWan2 ? "selected" : ""} ${

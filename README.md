@@ -250,6 +250,8 @@ port_5: sensor.office_switch_port_5_link_speed
 
 The key identifies an existing physical port. The referenced sensor must belong to that port and be enabled/available in Home Assistant. The card may find matching RX/TX and PoE entities with the same sensor-name prefix, but the override does not create missing entities.
 
+Selecting a different device in the visual editor clears manual `port_<number>` mappings so that the card cannot reuse sensors or PoE controls from the previous device.
+
 ### Local model previews
 
 Enable **Fake Device** in the editor and select a model to preview its layout without real hardware. Preview outlet controls change local example states and never call Home Assistant services. The editor stores `fake_device: true` and the corresponding `fake:<MODEL_KEY>` device ID; turn preview mode off before selecting a real device.
