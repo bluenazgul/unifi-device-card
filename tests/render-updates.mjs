@@ -1510,3 +1510,22 @@ test("offline port details and tooltips use the localized link label", async () 
     assert.ok(tooltip.includes(label), tooltip);
   }
 });
+
+test("port diagnostics run only when requested and report current traffic", async (t) => {
+  const { card } = await fixture("USW48P");
+  const snapshot = t.mock.method(card, "_buildPortDebugSnapshot");
+  const log = t.mock.method(card, "_log", () => {});
+  card._contextLoadedAt = 0;
+  await card._ensureLoaded();
+  assert.equal(snapshot.mock.callCount(), 0);
+
+  card.setConfig({ ...card._config, log_level: "debug" });
+  update(card, { "sensor.port_2_rx": state(12, { unit_of_measurement: "Mbit/s" }) });
+  card._contextLoadedAt = 0;
+  await card._ensureLoaded();
+  assert.equal(snapshot.mock.callCount(), 1);
+  const summary = log.mock.calls.find((call) => call.arguments[1] === "context loaded").arguments[2];
+  assert.equal(summary.ports_with_traffic, 1);
+  assert.deepEqual(summary.top_traffic, [{ port: 2, rx: 12, tx: 0 }]);
+  assert.ok(log.mock.calls.some((call) => call.arguments[1] === "port snapshot"));
+});

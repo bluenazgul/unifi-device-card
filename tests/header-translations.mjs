@@ -68,3 +68,12 @@ test("all locales retain translation keys, placeholders and localized port confi
     }
   }
 });
+
+test("regional language codes, missing languages and unknown keys have stable fallbacks", () => {
+  assert.equal(t({ locale: { language: "de_AT" } }, "no_link"), "Kein Link");
+  assert.equal(t({ language: " DE-de " }, "no_link"), "Kein Link");
+  assert.equal(t({ language: "zz" }, "no_link"), "No link");
+  assert.equal(t({}, "no_link"), "No link");
+  assert.equal(getTranslations(), getTranslations("en"));
+  assert.equal(t({ language: "de" }, "unknown_status_key"), "unknown_status_key");
+});
