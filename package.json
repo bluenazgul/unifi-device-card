@@ -12,5 +12,10 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "linkedom": "^0.18.15"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "^11.0.0"
+    }
   }
 }
