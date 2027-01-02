@@ -1459,14 +1459,16 @@ test("external port clients stay live when HA replaces entries in the same state
   assert.doesNotMatch(card.shadowRoot.innerHTML, /Desk laptop/);
 });
 
-test("APs without a port panel skip external client scans", async (t) => {
+test("APs without a port panel skip external client scans", async () => {
   const { card } = await fixture("U7PRO");
   update(card, {});
-  const match = t.mock.method(card, "_matchesParentDevice");
-  expectRetained(card, () => update(card, {
+  const states = new Proxy({
+    ...card._hass.states,
     "device_tracker.mobile": state("home", { parent_mac: mac, friendly_name: "Mobile" }),
-  }));
-  assert.equal(match.mock.callCount(), 0);
+  }, {
+    ownKeys() { assert.fail("An AP without ports must not enumerate all HA states"); },
+  });
+  expectRetained(card, () => { card.hass = { ...card._hass, states }; });
 });
 
 test("port clients use parent text only when no valid parent MAC is available", async () => {

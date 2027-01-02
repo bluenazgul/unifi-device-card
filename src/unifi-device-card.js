@@ -43,7 +43,7 @@ import {
   supportsDeviceLayoutModes,
 } from "./helpers.js";
 import { isUnifiWlan } from "./classify.js";
-import { normalizeMac } from "./identity.js";
+import { buildPortClientIndex, getPortClients, hasPortClientChanges } from "./port-clients.js";
 import { t } from "./translations.js";
 import {
   formatUpsNumber, formatUpsRuntime, getDefaultUpsOutlet, getUpsBatteryLevel,
@@ -56,15 +56,6 @@ const DEV_LOG_FLAG = "__UNIFI_DEVICE_CARD_VERSION_LOGGED__";
 const LOG_LEVELS = { error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
 const CONTEXT_REFRESH_INTERVAL = 31000;
 const OUTLET_STATE_CONFIRMATION_TIMEOUT = 10000;
-const PARENT_MAC_KEYS = [
-  "sw_mac", "switch_mac", "uplink_mac", "uplink_device_mac", "wired_uplink_mac",
-  "switch_uplink_mac", "connected_to_mac", "parent_mac", "parent_device_mac", "network_device_mac",
-];
-const PARENT_TEXT_KEYS = [
-  "connected_to", "uplink", "uplink_source", "source", "network_device",
-  "network_path", "connection_path", "switch", "parent",
-];
-const PARENT_ATTRIBUTES = new Set([...PARENT_MAC_KEYS, ...PARENT_TEXT_KEYS]);
 const LOG_STYLES = {
   badge: "background:#00AEEF;color:#fff;padding:2px 6px;border-radius:2px;font-weight:700;",
   version: "background:#2a2a2a;color:#fff;padding:2px 6px;border-radius:2px;font-weight:700;",
@@ -74,15 +65,6 @@ const LOG_STYLES = {
   debug: "color:#8ab4f8;font-weight:700;",
   trace: "color:#caa7ff;font-weight:700;",
 };
-
-// Most HA entities have no parent information. Check their few attributes
-// before normalizing MACs or assembling the textual fallback.
-function hasParentAttributes(attrs) {
-  for (const key in attrs) {
-    if (PARENT_ATTRIBUTES.has(key)) return true;
-  }
-  return false;
-}
 
 class UnifiDeviceCard extends HTMLElement {
   static getConfigElement() {
@@ -835,23 +817,6 @@ class UnifiDeviceCard extends HTMLElement {
     return /^[a-z0-9_-]+$/i.test(token) ? token : fallback;
   }
 
-  _formatEntityName(entityId, fallback = "") {
-    const fallbackName = String(fallback ?? "").trim();
-    const obj = entityId ? this._hass?.states?.[entityId] : null;
-    const formatter = this._hass?.formatEntityName;
-
-    if (obj && typeof formatter === "function") {
-      try {
-        const formatted = String(formatter(obj) ?? "").trim();
-        if (formatted) return formatted;
-      } catch {
-        // Keep older Home Assistant versions and unexpected formatter failures silent.
-      }
-    }
-
-    return fallbackName;
-  }
-
   _fiveGPercent(entityId) {
     const raw = this._numericState(entityId);
     if (raw == null) return null;
@@ -887,190 +852,9 @@ class UnifiDeviceCard extends HTMLElement {
     return lines.join(" · ");
   }
 
-  _toClientNames(value) {
-    if (!Array.isArray(value)) return [];
-    const out = [];
-    for (const entry of value) {
-      if (typeof entry === "string" && entry.trim()) {
-        out.push(entry.trim());
-        continue;
-      }
-      if (entry && typeof entry === "object") {
-        const name =
-          entry.name ||
-          entry.hostname ||
-          entry.client_name ||
-          entry.display_name ||
-          entry.mac ||
-          "";
-        if (String(name).trim()) out.push(String(name).trim());
-      }
-    }
-    return out;
-  }
-
-  _getPortClientInfo(slot) {
-    const candidates = new Set([
-      slot?.link_entity,
-      slot?.speed_entity,
-      slot?.port_switch_entity,
-      slot?.poe_power_entity,
-      slot?.rx_entity,
-      slot?.tx_entity,
-      ...(Array.isArray(slot?.raw_entities) ? slot.raw_entities : []),
-    ].filter(Boolean));
-
-    const numericKeys = [
-      "connected_clients",
-      "client_count",
-      "clients",
-      "num_clients",
-      "active_clients",
-      "station_count",
-    ];
-    const listKeys = ["clients", "connected_clients", "client_list", "stations", "hosts"];
-
-    let bestCount = null;
-    let bestNames = [];
-
-    for (const entityId of candidates) {
-      const obj = stateObj(this._hass, entityId);
-      const attrs = obj?.attributes;
-      if (!attrs || typeof attrs !== "object") continue;
-
-      const stateNum = Number.parseInt(String(obj?.state ?? ""), 10);
-      if (
-        Number.isInteger(stateNum) &&
-        stateNum >= 0 &&
-        (entityId.includes("clients") || String(attrs?.friendly_name || "").toLowerCase().includes("clients"))
-      ) {
-        if (bestCount == null || stateNum > bestCount) bestCount = stateNum;
-      }
-
-      for (const key of numericKeys) {
-        const raw = attrs[key];
-        const num = Number.parseInt(raw, 10);
-        if (Number.isInteger(num) && num >= 0 && (bestCount == null || num > bestCount)) {
-          bestCount = num;
-        }
-      }
-
-      for (const key of listKeys) {
-        const names = this._toClientNames(attrs[key]);
-        if (names.length > bestNames.length) bestNames = names;
-      }
-    }
-
-    if ((bestCount == null || bestCount === 0) && bestNames.length === 0) return null;
-    const count = bestCount != null ? bestCount : bestNames.length;
-    return { count, names: bestNames.slice(0, 8) };
-  }
-
-  _extractClientNameFromStateObj(obj, entityId) {
-    const attrs = obj?.attributes || {};
-    const fallback =
-      String(attrs.friendly_name || "").trim() ||
-      String(entityId || "")
-        .replace(/^device_tracker\./i, "")
-        .replace(/_/g, " ")
-        .trim();
-
-    return this._formatEntityName(entityId, fallback);
-  }
-
-  _extractPortFromAttributes(attrs, entityId = "") {
-    const keys = [
-      "port",
-      "switch_port",
-      "sw_port",
-      "uplink_port",
-      "uplink_remote_port",
-      "remote_port",
-      "network_port",
-      "port_number",
-      "wired_port",
-    ];
-    for (const key of keys) {
-      const match = String(attrs?.[key] ?? "").match(/\d+/);
-      if (match) return Number.parseInt(match[0], 10);
-    }
-    const textKeys = ["connected_to", "uplink", "uplink_source", "source", "network_path", "connection_path"];
-    for (const key of textKeys) {
-      const match = String(attrs?.[key] ?? "").match(/port\D*(\d+)/i);
-      if (match) return Number.parseInt(match[1], 10);
-    }
-    const idMatch = String(entityId || "").match(/(?:^|[_-])port[_-]?(\d+)(?:[_-]|$)/i);
-    if (idMatch) return Number.parseInt(idMatch[1], 10);
-    return null;
-  }
-
-  _matchesParentDevice(attrs, deviceMac) {
-    for (const macKey of PARENT_MAC_KEYS) {
-      if (!attrs[macKey]) continue;
-      const mac = normalizeMac(attrs[macKey]);
-      if (mac) return mac === deviceMac;
-    }
-    const text = PARENT_TEXT_KEYS
-      .map((field) => String(attrs[field] ?? "").trim())
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return [this._ctx?.name, this._ctx?.model].some((value) => {
-      const name = String(value || "").trim().toLowerCase();
-      return name && text.includes(name);
-    });
-  }
-
-  _clientPort(entityId, obj, deviceMac) {
-    if (!obj?.attributes || (entityId.startsWith("device_tracker.") && obj.state === "not_home")) return null;
-    if (!hasParentAttributes(obj.attributes) || !this._matchesParentDevice(obj.attributes, deviceMac)) return null;
-    const port = this._extractPortFromAttributes(obj.attributes, entityId);
-    return Number.isInteger(port) && port > 0 ? port : null;
-  }
-
   _buildPortClientIndex() {
-    const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
-    const states = this._hass?.states;
-    const byPort = new Map();
-    if (!deviceMac || !states) return byPort;
-
-    // Keep references only for clients contributing to this panel's tooltips.
-    this._portClientStates = new Map();
-    for (const entityId of Object.keys(states)) {
-      const obj = states[entityId];
-      const port = this._clientPort(entityId, obj, deviceMac);
-      if (port == null) continue;
-      this._portClientStates.set(entityId, obj);
-      const attrs = obj.attributes;
-
-      if (!byPort.has(port)) {
-        byPort.set(port, { count: 0, names: new Set() });
-      }
-      const entry = byPort.get(port);
-
-      if (entityId.startsWith("device_tracker.")) {
-        const name = this._extractClientNameFromStateObj(obj, entityId);
-        if (name) entry.names.add(name);
-      }
-
-      const stateNum = Number.parseInt(String(obj?.state ?? ""), 10);
-      const friendly = String(attrs?.friendly_name || "").toLowerCase();
-      const looksLikeClientCounter =
-        entityId.includes("clients") ||
-        friendly.includes("clients") ||
-        friendly.includes("geräte");
-      if (looksLikeClientCounter && Number.isInteger(stateNum) && stateNum >= 0) {
-        entry.count = Math.max(entry.count, stateNum);
-      }
-
-      const attrNames = this._toClientNames(attrs?.clients || attrs?.connected_clients || attrs?.client_list);
-      for (const name of attrNames) {
-        entry.names.add(name);
-      }
-
-      entry.count = Math.max(entry.count, entry.names.size);
-    }
-
+    const { byPort, clientStates } = buildPortClientIndex(this._hass, this._ctx);
+    this._portClientStates = clientStates;
     return byPort;
   }
 
@@ -1173,23 +957,7 @@ class UnifiDeviceCard extends HTMLElement {
       if (previousRelevantStates.get(id) !== this._relevantStates.get(id)) return true;
     }
 
-    return this._hasPortClientChanges(nextStates);
-  }
-
-  _hasPortClientChanges(nextStates) {
-    if (!this._portClientStates) return false;
-    // The old states map may already contain the new entry or have lost it.
-    for (const [id, client] of this._portClientStates) {
-      if (nextStates[id] !== client) return true;
-    }
-
-    // New clients may be outside the device registry, including sensor-based counters.
-    const deviceMac = normalizeMac(this._ctx?.identity?.primary_mac);
-    for (const id of Object.keys(nextStates)) {
-      if (this._portClientStates.has(id)) continue;
-      if (this._clientPort(id, nextStates[id], deviceMac) != null) return true;
-    }
-    return false;
+    return hasPortClientChanges(this._portClientStates, nextStates, this._ctx);
   }
 
   _manualPortSpeedOverrides() {
@@ -2127,20 +1895,15 @@ class UnifiDeviceCard extends HTMLElement {
     const poeStatus = getPoeStatus(this._hass, slot);
     const poeOn = poeStatus.active;
 
-    const clientInfo = this._getPortClientInfo(slot);
-    const indexedPortInfo = Number.isInteger(slot?.port) ? portClientIndex?.get(slot.port) : null;
-    const indexedNames = indexedPortInfo?.names ? Array.from(indexedPortInfo.names) : [];
-    const indexedCount = indexedPortInfo?.count || indexedNames.length;
-    const mergedNames = Array.from(new Set([...(clientInfo?.names || []), ...indexedNames])).slice(0, 8);
-    const mergedCount = Math.max(clientInfo?.count || 0, indexedCount);
+    const clients = getPortClients(this._hass, slot, portClientIndex);
     const tooltip = [
       slot.port_label || (isSpecial ? slot.label : `${this._t("port_label")} ${slot.label}`),
       slot.lag_group ? `LAG: ${slot.lag_group.name}` : null,
       this._t(linkUp ? "connected" : "no_link"),
       linkUp ? getPortSpeedText(this._hass, slot) : null,
       poeOn ? (poeStatus.power ? `${this._t("poe")} ${poeStatus.power}` : this._t("poe_on")) : null,
-      mergedCount > 0 ? `${this._t("clients")}: ${mergedCount}` : null,
-      mergedNames.length ? mergedNames.join(", ") : null,
+      clients.count > 0 ? `${this._t("clients")}: ${clients.count}` : null,
+      clients.names.length ? clients.names.join(", ") : null,
     ].filter((v) => v && v !== "—").join(" · ");
 
     const classes = [
