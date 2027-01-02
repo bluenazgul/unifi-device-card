@@ -42,10 +42,10 @@ test("UniFi Network catalogue codes and product names resolve to the approved la
     ["UAPA6BC", "E7-Campus-Indoor", "E7 Campus Indoor", "access_point", 0],
     ["UAPA6AF", "E7-Audience-Indoor", "E7 Audience Indoor", "access_point", 0],
     ["UAPA6B3", "U7-LR", "U7 LR", "access_point", 0],
-    ["UAPA6A5", "U7-IW", "U7 In-Wall", "access_point", 0],
+    ["UAPA6A5", "U7-IW", "U7 In-Wall", "access_point", 3],
     ["UAPL6", "U6+", "U6+", "access_point", 0],
     ["U7LR", "UAP-AC-LR", "UAP AC LR", "access_point", 0],
-    ["U7IW", "UAP-AC-IW", "UAP AC In-Wall", "access_point", 0],
+    ["U7IW", "UAP-AC-IW", "UAP AC In-Wall", "access_point", 3],
   ];
 
   for (const [code, product, displayModel, kind, portCount] of models) {
@@ -112,6 +112,11 @@ test("controller codes select the right device type with either model field", ()
       "Dream Machine Pro": "UDMPRO", "Dream Machine Special Edition": "UDMPROSE",
     }],
     ["access_point", {
+      "UniFi AP-AC-In Wall": "UAPACIW", "UniFi AP AC In-Wall Pro": "UAPACIWPRO",
+      "UAP AC In-Wall": "UAPACIW", "UAP AC In-Wall Pro": "UAPACIWPRO", "UAP-IW-HD": "UAPIWHD",
+      "UniFi AP In-Wall HD": "UAPIWHD", UHDIW: "UAPIWHD", U6ENTIW: "U6ENTERPRISEIW",
+      "U6 Enterprise In-Wall": "U6ENTERPRISEIW", "U6-IW": "U6IW", "U7-IW": "UAPA6A5",
+      "UniFi U7-IW": "UAPA6A5", U7IW: "U7IW", G7IW: "UAPA6A5", U7PIW: "U7PROWALL",
       U2IW: "UAPIW", U2L48: "UAPLR", U2Lv2: "UAPLR", U2S48: "UAP", U2Sv2: "UAP",
       U6MP: "U6MESHPRO", "Access Point U6 Mesh Pro": "U6MESHPRO",
       U7E: "UAPAC", U7Ev2: "UAPAC", U7IWP: "UAPACIWPRO", U7P: "UAPPRO", U7SHD: "UAPSHD",
@@ -198,13 +203,14 @@ assert.deepEqual(
   {
     kind: "access_point",
     frontStyle: "ap-in-wall",
-    rows: [[1, 2, 3]],
-    portCount: 4,
+    rows: [[1, 2, 3, 4]],
+    portCount: 5,
+    preserveDeclaredRows: true,
     displayModel: "UAP In-Wall HD",
     theme: "white",
-    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: 4, media: "rj45" }],
+    specialSlots: [{ key: "uplink", label: "Uplink / PoE-In", port: 5, media: "rj45" }],
     poePortRange: [1, 1],
-    apUplinkPort: 4,
+    apUplinkPort: 5,
     supportsIntegratedPorts: true,
     modelKey: "UAPIWHD",
     rj45_odd_even: false,
@@ -213,7 +219,7 @@ assert.deepEqual(
 );
 
 const layout = getDeviceLayout(inWallHd);
-const discoveredPorts = [1, 2, 3, 4].map((port) => ({
+const discoveredPorts = [1, 2, 3, 4, 5].map((port) => ({
   key: `port-${port}`,
   port,
   label: String(port),
@@ -226,8 +232,8 @@ const mergedSpecials = mergeSpecialsWithLayout(layout, [], discoveredPorts);
 
 assert.deepEqual(
   mergedPorts.map((port) => port.port),
-  [1, 2, 3],
-  "Ports 1 through 3 must remain numbered LAN ports"
+  [1, 2, 3, 4],
+  "Ports 1 through 4 must remain numbered LAN ports"
 );
 assert.equal(mergedPorts[0].poe_switch_entity, "switch.iw_hd_data_1_poe");
 assert.equal(mergedPorts[0].poe_power_entity, "sensor.iw_hd_data_1_poe_power");
@@ -237,7 +243,7 @@ for (const port of mergedPorts.slice(1)) {
 }
 assert.equal(mergedSpecials.length, 1);
 assert.equal(mergedSpecials[0].key, "uplink");
-assert.equal(mergedSpecials[0].port, 4);
+assert.equal(mergedSpecials[0].port, 5);
 assert.equal(mergedSpecials[0].label, "Uplink / PoE-In");
 assert.equal(mergedSpecials[0].media, "rj45");
 assert.equal(mergedSpecials[0].poe_switch_entity, null);
@@ -505,3 +511,16 @@ assert.deepEqual(industrialEdge.poePortRange, [1, 10]);
 assert.deepEqual(industrialEdge.specialSlots, []);
 
 console.log("Model alias compatibility checks passed.");
+
+test("In-Wall port evidence is scoped to the device and requires both jack roles", () => {
+  const ap = { model_id: "G7IW" };
+  const input = { port: 1, port_label: "PoE In + Data" };
+  const output = { port: 3, port_label: "PoE Out + Data", poe_switch_entity: "switch.poe" };
+  const layout = getDeviceLayout(ap, [input, output]);
+  assert.deepEqual(layout.rows, [[2, 3]]);
+  assert.equal(layout.specialSlots[0].port, 1);
+  assert.deepEqual(layout.poePortRange, [3, 3]);
+  assert.equal(getDeviceLayout(ap, [input]).apUplinkPort, 3);
+  assert.equal(getDeviceLayout(ap).apUplinkPort, 3);
+  assert.deepEqual(getDeviceLayout(ap).poePortRange, [1, 1]);
+});

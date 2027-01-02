@@ -42,7 +42,7 @@ const flush = () => new Promise(setImmediate);
 const mac = "aa:bb:cc:dd:ee:ff";
 const state = (value, attributes = {}) => ({ state: String(value), attributes });
 
-async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = []) {
+async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraEntities = [], portNumbers = [1, 2]) {
   const device = {
     id: "device", name: "Office", model_id: model, model,
     config_entry_id: "unifi", connections: [["mac", mac]],
@@ -58,7 +58,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraE
     }
   }
   const entities = [
-    ...[1, 2].flatMap((port) => [
+    ...portNumbers.flatMap((port) => [
       { entity_id: `sensor.port_${port}_link_speed`, unique_id: `port_link_speed-${mac}_${port}`, translation_key: "port_link_speed" },
       { entity_id: `sensor.port_${port}_rx`, unique_id: `port_rx-${mac}_${port}`, translation_key: "port_bandwidth_rx" },
       { entity_id: `sensor.port_${port}_poe_power`, unique_id: `poe_power-${mac}_${port}`, translation_key: "poe_power" },
@@ -91,7 +91,7 @@ async function fixture(model = "UDMPRO", config = {}, childPorts = false, extraE
     "button.reboot": state("unknown", { friendly_name: "Office Gateway" }),
     "button.port_1_power_cycle": state("unknown"),
     "switch.port_1_poe": state("off"),
-    ...Object.fromEntries([1, 2].flatMap((port) => [
+    ...Object.fromEntries(portNumbers.flatMap((port) => [
       [`sensor.port_${port}_link_speed`, state("1 Gbps", { unit_of_measurement: "Gbps" })],
       [`sensor.port_${port}_rx`, state(0, { unit_of_measurement: "Mbit/s" })],
       [`sensor.port_${port}_poe_power`, state(0, { unit_of_measurement: "W" })],
@@ -1331,4 +1331,106 @@ test("font reset previews 100%, supports Back and preserves other appearance set
       assert.equal(editor._config[key], original[key]);
     }
   }
+});
+
+for (const [model, uplink] of [
+  ["UHDIW", 5], ["UAIW6", 5], ["U6IW", 5], ["U6ENTIW", 5],
+  ["U7IW", 3], ["UAP-AC-IW", 3], ["U7IWP", 3], ["UAPA6A5", 3], ["G7IW", 3], ["U7-IW", 3],
+]) {
+  test(`#353 ${model} keeps all LAN ports with only LAN 1 and uplink data`, async () => {
+    const { card } = await fixture(model, { ap_compact_view: true, dynamic_port_details: true }, false, [], [1, uplink]);
+    update(card, { "sensor.port_1_link_speed": state(100, { unit_of_measurement: "Mbit/s" }), [`sensor.port_${uplink}_link_speed`]: state(1000, { unit_of_measurement: "Mbit/s" }) });
+    const buttons = [...card.shadowRoot.querySelectorAll(".integrated-port-section .port")];
+    const keys = ["uplink", ...Array.from({ length: uplink - 1 }, (_, i) => `port-${i + 1}`)];
+    const { numbered, specials } = card._buildSlotData(card._ctx);
+    assert.equal(specials[0].port, uplink);
+    assert.equal(specials[0].poe_power_entity, null);
+    assert.equal(numbered[0].poe_switch_entity, "switch.port_1_poe");
+    assert.deepEqual(card._ctx.layout.poePortRange, [1, 1]);
+    assert.deepEqual(buttons.map((button) => button.dataset.key), keys);
+    assert.ok(buttons[0].querySelector(".speed-1000"));
+    const editor = new Editor();
+    editor._hass = card._hass;
+    editor._config = { ...card._config, default_uplink_port: `port-${uplink}` };
+    editor._deviceCtx = card._ctx;
+    editor._render();
+    const options = [...editor.shadowRoot.querySelectorAll("#default_uplink_port option")].slice(2);
+    assert.deepEqual(options.map((option) => option.value), keys);
+    assert.ok(options[0].textContent.includes(`Port ${uplink}`));
+    assert.ok(options[0].hasAttribute("selected"));
+  });
+}
+
+test("#353 manual speed sensors cannot add PoE output to UHDIW LAN 2–4 or the uplink", async () => {
+  const ports = [1, 2, 3, 4, 5];
+  const config = Object.fromEntries(ports.map((n) => [`port_${n}`, `sensor.port_${n}_link_speed`]));
+  const { card } = await fixture("UHDIW", config, false, [], ports);
+  update(card, Object.fromEntries(ports.map((n) => [`switch.port_${n}_poe`, state("on")])));
+  const { numbered, specials } = card._buildSlotData(card._ctx);
+  for (const slot of [...numbered, ...specials]) {
+    assert.equal(slot.speed_entity, `sensor.port_${slot.port}_link_speed`);
+    assert.equal(slot.poe_switch_entity, slot.port === 1 ? "switch.port_1_poe" : null);
+    assert.equal(slot.poe_power_entity, slot.port === 1 ? "sensor.port_1_poe_power" : null);
+    assert.equal(slot.power_cycle_entity, slot.port === 1 ? "button.port_1_power_cycle" : null);
+  }
+});
+
+for (const model of ["UAIW6", "USW48P", "UDMPRO"]) {
+  test(`${model}: changing and clearing a manual link restores the original PoE target`, async () => {
+    const { card, calls } = await fixture(model);
+    const original = structuredClone(card._ctx.numberedPorts);
+    const config = { ...card._config };
+    const port = () => card._buildSlotData(card._ctx).numbered.find((slot) => slot.port === 1);
+    const initial = structuredClone(port());
+    card._selectKey(initial.key);
+    update(card, {
+      "sensor.other_link_speed": state(100),
+      "sensor.other_rx": state(15),
+      "sensor.other_tx": state(20),
+      "sensor.other_poe_power": state(3),
+      "switch.other_poe": state("on"),
+      "sensor.speed_only": state(1000),
+    });
+    const checkToggle = (target) => {
+      card.shadowRoot.querySelector('[data-action="toggle-poe"]').click();
+      assert.deepEqual(calls.pop(), ["switch", "toggle", { entity_id: target }]);
+      assert.equal(calls.length, 0);
+    };
+    card.setConfig({ ...config, port_1: "sensor.other_link_speed" });
+    checkToggle("switch.other_poe");
+    card.setConfig({ ...config, port_1: "sensor.speed_only" });
+    checkToggle("switch.port_1_poe");
+    assert.equal(port().rx_entity, initial.rx_entity);
+    assert.equal(port().tx_entity, initial.tx_entity);
+    assert.equal(port().poe_power_entity, initial.poe_power_entity);
+
+    card.setConfig({ ...config, port_1: "sensor.other_link_speed" });
+    card.setConfig(config);
+    checkToggle("switch.port_1_poe");
+    assert.deepEqual(port(), initial);
+    assert.deepEqual(card._ctx.numberedPorts, original);
+  });
+}
+
+test("removing a manual mapping restores the speed sensor on its original port", async () => {
+  const { card } = await fixture("USW48P");
+  const config = { ...card._config };
+  const speeds = () => card._buildSlotData(card._ctx).numbered.slice(0, 2).map((slot) => slot.speed_entity);
+  card.setConfig({ ...config, port_1: "sensor.port_2_link_speed" });
+  assert.deepEqual(speeds(), ["sensor.port_2_link_speed", null]);
+  card.setConfig(config);
+  assert.deepEqual(speeds(), ["sensor.port_1_link_speed", "sensor.port_2_link_speed"]);
+});
+
+test("clearing a manual link removes a PoE button that only the override supplied", async () => {
+  const { card } = await fixture("USW48P");
+  const config = { ...card._config };
+  card._selectKey("port-2");
+  const toggle = () => card.shadowRoot.querySelector('[data-action="toggle-poe"]');
+  assert.equal(toggle(), null);
+  update(card, { "sensor.other_link_speed": state(1000), "switch.other_poe": state("off") });
+  card.setConfig({ ...config, port_2: "sensor.other_link_speed" });
+  assert.equal(toggle().dataset.entity, "switch.other_poe");
+  card.setConfig(config);
+  assert.equal(toggle(), null);
 });
