@@ -15,8 +15,15 @@
 ### ✨ Improvements
 
 - Localize port details, controls and confirmation messages in Swedish, Danish, Norwegian, Finnish, Polish and Czech.
-- Skip external client checks on cards without visible network ports and avoid collecting unused debug data.
-- Expand automated checks for editor interactions and model aliases, enable stricter lint rules and update test dependencies.
+
+### 🛠️ Code Refactoring
+
+- Separate card and editor styles into `card-styles.js` and `editor-styles.js`. Share validation for port lists, sizes, opacity and LED blink speeds.
+- Move client discovery, change detection and tooltip data into `port-clients.js`. Skip client scans on cards without visible network ports and collect port diagnostics only when logging requires them.
+- Split device rendering into modules under `src/renderers/`. Switches and gateways share the network renderer. Access points, UPS and SmartPower devices have dedicated renderers, with shared power summaries and outlet counts for UPS and SmartPower.
+- Reuse port rows, details and controls across layouts. Centralize DOM updates and event binding in the card so retained controls keep a single handler.
+- Consolidate model identifier resolution and check all registered model aliases. Extend regression tests for editor interactions, layout changes, live client updates and translation placeholders.
+- Enable the recommended ESLint rules, remove unused code and update the HTML parser used by the test environment.
 
 ### ✨ Hints
 
