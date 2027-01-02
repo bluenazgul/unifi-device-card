@@ -653,6 +653,49 @@ npm run build
 
 The build writes the distribution bundle to `dist/unifi-device-card.js`. Its development version includes the current commit; release workflows bake in the requested release version. Source changes belong in `src`; generated bundles are maintained by the build/release workflows.
 
+### Source code guide
+
+Start with the task you want to work on. All paths below are relative to [`src/`](src/). The [build script](build.js) bundles these modules into one JavaScript file for Home Assistant.
+
+#### Card and editor
+
+| File | What to change here |
+| --- | --- |
+| [`unifi-device-card.js`](src/unifi-device-card.js) | Home Assistant state updates, renderer selection, shared port controls, DOM updates and event handlers |
+| [`unifi-device-card-editor.js`](src/unifi-device-card-editor.js) | Visual editor fields, device selection, appearance previews and configuration changes |
+| [`card-styles.js`](src/card-styles.js) | Card layout and styling, including device shapes, fonts and LED animations |
+| [`editor-styles.js`](src/editor-styles.js) | Editor layout and styling |
+| [`translations.js`](src/translations.js) | Card and editor labels, messages and language fallback |
+
+#### Device rendering
+
+The card chooses a renderer based on the device type and display mode. For example, an In-Wall AP uses the access point renderer in combined mode and the network renderer in network mode.
+
+| File | What it renders |
+| --- | --- |
+| [`renderers/access-point.js`](src/renderers/access-point.js) | AP faces, status, uptime, clients, uplink and the optional integrated port section |
+| [`renderers/network.js`](src/renderers/network.js) | Switch and gateway panels, including port rows, special port placement and rotation |
+| [`renderers/ups.js`](src/renderers/ups.js) | UPS tower and rack views, front and rear panels, outlets and telemetry |
+| [`renderers/smartpower.js`](src/renderers/smartpower.js) | SmartPower strips and PDUs, outlet status and power readings |
+| [`renderers/power-common.js`](src/renderers/power-common.js) | Shared UPS and SmartPower headers, outlet counts and power summaries |
+
+#### Device discovery and data
+
+| File | What to change here |
+| --- | --- |
+| [`model-registry.js`](src/model-registry.js) | Model codes and aliases, physical port layouts, PoE output ranges and preview devices |
+| [`identity.js`](src/identity.js) | Device identity, MAC address normalization and matching |
+| [`unique-id.js`](src/unique-id.js) | Parsing UniFi device, port and outlet identifiers |
+| [`capabilities.js`](src/capabilities.js) | Features inferred from the entities Home Assistant exposes |
+| [`classify.js`](src/classify.js) | Device type detection and exclusion of WLAN services and child devices |
+| [`helpers.js`](src/helpers.js) | Registry access, device context, port and sensor mapping, PoE and link status, formatting and configuration validation |
+| [`port-clients.js`](src/port-clients.js) | Matching clients to ports, detecting tracker changes and combining tooltip names and counts |
+| [`ups.js`](src/ups.js) | Battery, runtime and load calculations, default outlet selection and entity diagnostics |
+
+For a missing or misplaced port, check the physical layout in `model-registry.js` first, then the entity mapping in `helpers.js`. For a styling issue, check the relevant renderer and `card-styles.js`. Add regression coverage in [`tests/`](tests/).
+
+### Pull requests and releases
+
 Explicitly select `develop` as the base for working pull requests. The repository's stable default branch is used for releases; promotion pull requests from `develop` to `main` are a separate release step. CI runs the full test suite, bundle build, ESLint, HACS validation, and CodeQL. Stable and development release workflows also run tests and lint before creating their bundle and tag.
 
 To create a preview in **Create Dev Release**, open **Run workflow**.
